@@ -5,3 +5,4 @@ backgroundColor="#080B10"
 secondaryBackgroundColor="#10151E"
 textColor="#E1EAF5"
 font="sans serif"
+baseFontSize = 13

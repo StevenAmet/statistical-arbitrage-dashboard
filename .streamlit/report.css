@@ -1,0 +1,98 @@
+/* Compact institutional research layout — shared by both dashboards.
+   Scope typography to application content; retain usable controls and accessible focus. */
+:root { --report-body: 13px; --report-caption: 12px; }
+.stApp .block-container, .stApp [data-testid="stMainBlockContainer"] {
+  max-width: 1550px; padding-top: 1.65rem; padding-bottom: 1.5rem;
+}
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li,
+.stApp [data-testid="stMarkdownContainer"] blockquote,
+.stApp [data-testid="stText"],
+.stApp [data-testid="stAlert"] p {
+  font-size: var(--report-body) !important; line-height: 1.55 !important;
+}
+.stApp [data-testid="stMarkdownContainer"] p { margin: 0 0 .45rem; }
+.stApp [data-testid="stMarkdownContainer"] ul,
+.stApp [data-testid="stMarkdownContainer"] ol { margin: .25rem 0 .65rem; padding-left: 1.35rem; }
+.stApp [data-testid="stMarkdownContainer"] li { margin: .13rem 0; }
+.stApp h1, .stApp .hero h1, .stApp .quant-title {
+  font-size: 26px !important; line-height: 1.22 !important; margin: .3rem 0 .45rem !important; padding: 0 !important;
+}
+.stApp h2 { font-size: 20px !important; line-height: 1.3 !important; margin: .75rem 0 .4rem !important; padding: 0 !important; }
+.stApp h3, .stApp h4 { font-size: 16px !important; line-height: 1.4 !important; margin: .55rem 0 .3rem !important; padding: 0 !important; }
+.stApp h5, .stApp h6 { font-size: 14px !important; line-height: 1.4 !important; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] small { font-size: 12px !important; line-height: 1.45 !important; }
+.stApp [data-testid="stVerticalBlock"] { gap: .65rem; }
+.stApp [data-testid="stHorizontalBlock"] { gap: .65rem; }
+.stApp [data-testid="stMetric"] {
+  padding: 9px 11px !important; min-height: 0 !important; border-radius: 6px !important;
+}
+.stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricValue"] > div {
+  font-size: 24px !important; line-height: 1.25 !important; font-variant-numeric: tabular-nums;
+}
+.stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricLabel"] p,
+.stApp [data-testid="stMetricDelta"] { font-size: 12px !important; line-height: 1.4 !important; }
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] li,
+.stApp [data-testid="stSidebar"] label,
+.stApp [data-testid="stSidebar"] input { font-size: 13px !important; line-height: 1.45 !important; }
+.stApp [data-testid="stSidebar"] h1, .stApp [data-testid="stSidebar"] h2 { font-size: 18px !important; }
+.stApp [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .55rem; }
+.stApp [data-testid="stButton"] button, .stApp [data-testid="stDownloadButton"] button {
+  min-height: 2rem; padding: .35rem .65rem;
+}
+.stApp [data-testid="stButton"] button p, .stApp [data-testid="stDownloadButton"] button p,
+.stApp [data-testid="stTabs"] button, .stApp [data-testid="stTabs"] button p {
+  font-size: 13px !important; line-height: 1.4 !important;
+}
+.stApp [data-testid="stExpander"] summary { padding-top: .45rem; padding-bottom: .45rem; }
+.stApp [data-testid="stExpander"] summary p { font-size: 13px !important; }
+.stApp [data-testid="stMarkdownContainer"] table { font-size: 12px !important; line-height: 1.45; }
+.stApp [data-testid="stMarkdownContainer"] table th,
+.stApp [data-testid="stMarkdownContainer"] table td { padding: .4rem .6rem !important; vertical-align: top; }
+.stApp [data-testid="stMarkdownContainer"] hr { margin: .65rem 0 !important; }
+.stApp .hero, .stApp .quant-header { padding: 12px 16px !important; margin-bottom: .3rem !important; }
+.stApp .quant-sub, .stApp .hero p { font-size: 13px !important; line-height: 1.45 !important; margin: .2rem 0 0; }
+.stApp .quant-kicker, .stApp .kicker { font-size: 11px !important; }
+/* Guide uses a readable report width without narrowing the analytical workspace. */
+.stApp:has(.report-guide-marker) [data-testid="stMainBlockContainer"],
+.stApp:has(.report-guide-marker) .block-container { max-width: 1040px; }
+@media (max-width: 640px) {
+  .stApp .block-container, .stApp [data-testid="stMainBlockContainer"] { padding-left: .85rem; padding-right: .85rem; }
+  .stApp h1, .stApp .hero h1, .stApp .quant-title { font-size: 22px !important; }
+  .stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricValue"] > div { font-size: 21px !important; }
+}
+/* Browser Print / Save as PDF: paper-friendly typography, not a bespoke PDF export.
+   Streamlit canvas-backed grids and inactive tabs follow browser rendering limits. */
+@media print {
+  @page { size: A4; margin: 15mm; }
+  html, body, .stApp, .stApp [data-testid="stMain"], .stApp [data-testid="stAppViewContainer"] {
+    background: white !important; color: #17212d !important; color-scheme: light;
+  }
+  .stApp [data-testid="stSidebar"], .stApp [data-testid="stHeader"],
+  .stApp [data-testid="stToolbar"], .stApp [data-testid="stDecoration"],
+  .stApp [data-testid="stButton"], .stApp [data-testid="stDownloadButton"],
+  .stApp [data-testid="stTabs"] [role="tablist"], .stApp footer { display: none !important; }
+  .stApp .block-container, .stApp [data-testid="stMainBlockContainer"] {
+    width: 100% !important; max-width: none !important; padding: 0 !important; margin: 0 !important;
+  }
+  .stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stMarkdownContainer"] p,
+  .stApp [data-testid="stMarkdownContainer"] li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+  .stApp h5, .stApp h6, .stApp [data-testid="stCaptionContainer"] p,
+  .stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricValue"] *,
+  .stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricLabel"] p,
+  .stApp .quant-title, .stApp .quant-kicker, .stApp .quant-sub, .stApp .hero p,
+  .stApp .kicker { color: #17212d !important; }
+  .stApp .hero, .stApp .quant-header, .stApp [data-testid="stMetric"],
+  .stApp [data-testid="stAlert"], .stApp [data-testid="stMarkdownContainer"] table td,
+  .stApp [data-testid="stMarkdownContainer"] table th {
+    background: white !important; box-shadow: none !important; border-color: #bac3ce !important;
+  }
+  .stApp h1, .stApp h2, .stApp h3, .stApp h4 { break-after: avoid-page; }
+  .stApp [data-testid="stMetric"], .stApp [data-testid="stMarkdownContainer"] tr { break-inside: avoid-page; }
+  .stApp [data-testid="stMarkdownContainer"] table thead { display: table-header-group; }
+  .stApp a { color: #17557a !important; }
+}

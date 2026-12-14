@@ -35,6 +35,7 @@ if st.session_state.get('_sa_release')!='2.8':
         st.session_state.pop(_key,None)
     st.session_state['_sa_release']='2.8'
 st.markdown(STYLE,unsafe_allow_html=True)
+st.markdown('<style>' + (Path(__file__).resolve().parent / '.streamlit' / 'report.css').read_text(encoding='utf-8') + '</style>', unsafe_allow_html=True)
 st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.8</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
