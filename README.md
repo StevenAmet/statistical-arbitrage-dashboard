@@ -4,7 +4,15 @@
 
 An independent Python/Streamlit research project inspired by Ernest P. Chan's *Algorithmic Trading: Winning Strategies and Their Rationale* (Wiley, 2013). It uses log-price models and a separate execution engine; it does not reproduce Chan's MATLAB example or claim his historical returns.
 
-**Live dashboard:** Pending first Streamlit Community Cloud deployment. Add the confirmed URL here after deployment.
+**Live dashboard:** https://statistical-arbitrage-dashboard-sa.streamlit.app/
+
+## Version 2.4 — original publication studies
+
+The main example buttons 03 and 04 now open publication-specific research panels. The former modern adaptations remain available separately and in the historical report.
+
+- **Chan (2013), Example 3.3:** EWA/EWC, 26 April 2006–9 April 2012; independent price-level Kalman implementation, delta 0.0001, measurement variance 0.001, initial state/covariance zero, published one-standard-deviation entry AND exit rules, updated share hedge ratio, previous-close positions and gross invested notional returns. No added cost, stop or holdout assumptions. Published APR 26.2%, Sharpe 2.4. Yahoo prices are a comparison only; upload the author's legitimately obtained companion MAT file (tday, syms, cl) or original-price CSV to match the data vintage. [Wiley companion](https://www.wiley.com/go/algotrading).
+- **Gatev et al. (2006), Figure 1:** Kennecott/Uniroyal, pair 5. Figure caption August 1963–January 1964; main text says August 1962. Both interpretations are available and caption dates are the default. Twelve-month formation, six-month trading, two historical SD divergence, price crossing exit, one dollar per leg at entry, end liquidation. Original CRSP history is required for a numerical replication; the app accepts a licensed CSV (Date,Kennecott,Uniroyal). No modern proxy is substituted. [Original figure](https://depot.som.yale.edu/icf/papers/fileuploads/2573/original/08-03.pdf#page=44).
+- Versioned application imports avoid stale Streamlit module names. Original and modern backtest returns use different capital conventions and should not be directly compared.
 
 ## Version 2.3 — pair discovery and historical sensitivity
 

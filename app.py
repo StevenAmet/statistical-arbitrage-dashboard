@@ -1,17 +1,18 @@
 import io
 from dataclasses import asdict
 from datetime import date, timedelta
-from presets import EXAMPLES, DISCOVERY
+from sa_presets_v24 import EXAMPLES, DISCOVERY
+from sa_source_view_v24 import render_original
 import numpy as np
 import pandas as pd
 import streamlit as st
 from market_data import CATALOG, label, normalize_symbols, search_quotes, fetch_prices
-from engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress, ranked_cointegration, history_sensitivity, relationship_assessment
+from sa_engine_v24 import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress, ranked_cointegration, history_sensitivity, relationship_assessment
 from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.3</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.4</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
@@ -100,6 +101,7 @@ def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, s
     return buf.getvalue()
 
 def apply_example(example):
+    st.session_state.pop('original_study',None)
     settings=example.widget_values()
     if example.id=='discovery':
         settings.pop('symbols_lab',None)
@@ -111,17 +113,37 @@ def apply_example(example):
     st.session_state['active_example']=example.id
 
 st.markdown('### One-click research examples')
-st.caption('Fixed dates and preconfigured assumptions. Select an example to populate the sidebar and run a Yahoo Finance backtest automatically. Edit the filters afterwards to explore alternatives.')
+st.caption('Select a modern example to populate the sidebar and run a backtest, or select an original publication study to inspect its fixed methodology and data requirements.')
+def select_original(which):
+    st.session_state['original_study']=which
+
+def exit_original():
+    st.session_state.pop('original_study',None)
+
 for col,example in zip(st.columns(4),EXAMPLES):
-    col.button(example.title,key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True,help=example.rationale)
-    col.caption(example.method)
+    if example.id in ('chan','gatev'):
+        title='03 | Chan: original Example 3.3' if example.id=='chan' else '04 | Gatev: original Figure 1'
+        col.button(title,key='original_'+example.id,on_click=select_original,args=(example.id,),use_container_width=True)
+        col.caption('Original publication methodology')
+    else:
+        col.button(example.title,key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True,help=example.rationale)
+        col.caption(example.method)
+with st.expander('Modern risk-managed adaptations of the two publications'):
+    for col,example in zip(st.columns(2),EXAMPLES[2:]):
+        col.button(example.title+' (adaptation)',key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True)
+    st.caption('These retain the modern 60/40 holdout, fees and risk controls; they are not original-source replications.')
 st.button(DISCOVERY.title,key='example_discovery',on_click=apply_example,args=(DISCOVERY,),use_container_width=True,help=DISCOVERY.rationale)
 st.caption('20 equities · 190 candidate pairs · 2015–2024 · training-only ranking with multiple-testing correction')
 with st.expander('Example methodology and historical windows'):
     for example in (*EXAMPLES,DISCOVERY):
         st.markdown(f'**{example.title}** · {example.start} to {example.end} (exclusive) · {example.method}. {example.rationale}')
-    st.caption('All five use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
+    st.caption('The five modern adaptations/discovery presets use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
     st.markdown('[GitHub: worked example results and interpretations](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/RESULTS.md)')
+
+if st.session_state.get('original_study'):
+    st.button('Return to custom research',key='exit_original',on_click=exit_original)
+    render_original(st.session_state['original_study'],download)
+    st.stop()
 
 with st.sidebar:
     st.header('Research settings')

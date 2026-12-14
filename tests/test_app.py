@@ -86,3 +86,11 @@ def test_discovery_preset(monkeypatch):
     assert app.radio(key='research_mode').value=='Pair Scanner'
     assert app.multiselect(key='symbols_scanner').value==list(DISCOVERY.tickers)
     assert any(m.label=='Pairs tested' and m.value=='190' for m in app.metric)
+
+
+def test_original_gatev_panel_without_data():
+    app=AppTest.from_file(str(APP),default_timeout=120).run()
+    app.button(key='original_gatev').click().run()
+    assert not app.exception and not app.error
+    assert any('Figure 1' in x.value for x in app.subheader)
+    assert any('CRSP' in x.value for x in app.info)

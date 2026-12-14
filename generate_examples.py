@@ -6,7 +6,8 @@ from pathlib import Path
 from datetime import datetime, timezone
 import math
 import pandas as pd
-from presets import EXAMPLES, DISCOVERY
+from sa_presets_v24 import EXAMPLES, DISCOVERY
+from source_studies import chan_example, CHAN_START, CHAN_END
 from engine import backtest,metrics,benchmark_curves,reference_metrics,walk_forward,cost_stress,scan,ranked_cointegration,history_sensitivity
 from market_data import fetch_prices
 from research_ui import display
@@ -112,7 +113,15 @@ def build():
          'These are independent adaptations. Chan’s original reported results and Gatev et al.’s published portfolio statistics are not results of this code. The Gatev preset uses a modern selected pair, not the paper’s historical CRSP universe. No margin calls, market impact, FX conversion, borrow availability or live execution are modelled. Repeatedly examining the same holdout is not genuine new out-of-sample evidence. See the project README for methodology.',
          '', 'Reproduce: run **python generate_examples.py** from the repository root after installing requirements.']
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text('\n'.join(header+['']+details+end)+'\n',encoding='utf-8')
+    source_notes=['## Original publication studies (separate from modern adaptations)','', '### Chan (2013), Example 3.3', '', 'EWA/EWC, 26 April 2006–9 April 2012; price levels, delta 0.0001, measurement variance 0.001, zero initial state and covariance, entry and exit at the corresponding ±1 forecast-SD boundary, previous-close positions, gross-notional daily return denominator and no transaction/borrow costs. No 60/40 holdout. Published APR 26.2%, Sharpe 2.4 (rounded).']
+    try:
+        p,_=fetch_prices(('EWA','EWC'),CHAN_START,CHAN_END)
+        frame,m=chan_example(p)
+        source_notes += ['',f'**Calculated original-method comparison using Yahoo adjusted prices:** APR {m["APR"]:.2%}; Sharpe {m["Sharpe"]:.2f}; total return {m["Total return"]:.2%}; {len(frame)} observed sessions. Not an original-data verification: fixed noise variance is sensitive to data vintage and price scale. The app accepts the author’s companion MAT file for a data-vintage match.']
+    except Exception as exc:
+        source_notes += ['',f'Calculated original-method result unavailable: {exc}.']
+    source_notes += ['', '### Gatev et al. (2006), Figure 1', '', 'Kennecott and Uniroyal, pair 5. Figure caption: August 1963–January 1964; body text: August 1962 start (source inconsistency). Twelve-month formation, six-month trading, 2 historical gap SD entry, crossing exit, one dollar long and short at entry, final liquidation. Published illustration reports five openings and the first opening/closing on trading days 7/36. No verified original CRSP price series is available to this app, so no numerical replication is claimed. The dashboard accepts a licensed historical CSV; KO/PEP above is only a modern adaptation.', '', '[Figure 1 and paper](https://depot.som.yale.edu/icf/papers/fileuploads/2573/original/08-03.pdf#page=44)', '']
+    OUT.write_text('\n'.join(header+['']+details+source_notes+end)+'\n',encoding='utf-8')
     return failures
 
 if __name__=='__main__':
