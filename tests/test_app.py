@@ -2,7 +2,7 @@ from pathlib import Path
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 from engine import demo
-import market_data
+from sa_release_26 import market_data
 
 APP=Path(__file__).resolve().parents[1]/'app.py'
 
@@ -46,7 +46,7 @@ def test_provider_failure_visible(monkeypatch):
 
 
 def test_all_example_buttons_apply_settings_and_run(monkeypatch):
-    from sa_presets_v25 import EXAMPLES
+    from sa_release_26.presets import EXAMPLES
     calls=[]
     def fake_prices(tickers,start,end):
         calls.append((tuple(tickers),start,end))
@@ -70,7 +70,7 @@ def test_all_example_buttons_apply_settings_and_run(monkeypatch):
 
 
 def test_discovery_preset(monkeypatch):
-    from sa_presets_v25 import DISCOVERY
+    from sa_release_26.presets import DISCOVERY
     import numpy as np
     def fake_prices(tickers,start,end):
         p=demo(); rng=np.random.default_rng(42)

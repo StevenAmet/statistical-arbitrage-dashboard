@@ -11,5 +11,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pytest
-      - run: python -m compileall -q app.py engine.py sa_engine_v24.py sa_presets_v24.py source_studies.py sa_source_view_v25.py sa_discovery_v25.py sa_presets_v25.py market_data.py research_ui.py
+      - run: python -m compileall -q app.py sa_release_26 generate_examples.py
       - run: python -m pytest -q

@@ -6,12 +6,12 @@ from pathlib import Path
 from datetime import datetime, timezone
 import math
 import pandas as pd
-from sa_presets_v25 import EXAMPLES, DISCOVERY
-from sa_discovery_v25 import discover,criteria_text
-from source_studies import chan_example, CHAN_START, CHAN_END, chan_replication_check
+from sa_release_26.presets import EXAMPLES, DISCOVERY
+from sa_release_26.discovery import discover,criteria_text
+from sa_release_26.source_studies import chan_example, CHAN_START, CHAN_END, chan_replication_check
 from engine import backtest,metrics,benchmark_curves,reference_metrics,walk_forward,cost_stress,scan,ranked_cointegration,history_sensitivity
-from market_data import fetch_prices
-from research_ui import display
+from sa_release_26.market_data import fetch_prices
+from sa_release_26.research_ui import display
 
 OUT=Path('examples/RESULTS.md')
 

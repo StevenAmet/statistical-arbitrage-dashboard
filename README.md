@@ -6,6 +6,12 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** https://statistical-arbitrage-dashboard-sa.streamlit.app/
 
+## Version 2.6 — deployment reliability
+
+All runtime modules now live in an isolated release package (`sa_release_26`), with relative imports inside that package. This avoids stale top-level module collisions during Streamlit hot reloads. The app resets transient research objects on a release change and displays a diagnostic if a required import fails. Older modules remain for compatibility with existing scripts. No trading rules or example parameters were intentionally changed.
+
+If Community Cloud continues to serve an older build, use Manage app → Reboot app. The current header should display V2.6.
+
 ## Version 2.5 — reproducibility audit and profitability-aware discovery
 
 - Chan original-method panel now reports numerical gaps versus the printed MATLAB reference (26.2252% APR and 2.361162 Sharpe), the exact data window, data fingerprint, and an adjusted/unadjusted Yahoo price comparison. Original companion file is needed to verify exact results; no fitting to published numbers.

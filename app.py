@@ -1,19 +1,39 @@
 import io
 from dataclasses import asdict
 from datetime import date, timedelta
-from sa_presets_v25 import EXAMPLES, DISCOVERY
-from sa_source_view_v25 import render_original
-from sa_discovery_v25 import discover, criteria_text
-import numpy as np
-import pandas as pd
+import logging
+import sys
+from pathlib import Path
 import streamlit as st
-from market_data import CATALOG, label, normalize_symbols, search_quotes, fetch_prices
-from sa_engine_v24 import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress, ranked_cointegration, history_sensitivity, relationship_assessment
-from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
+# Isolated release package prevents old, identically named modules from
+# being reused after Streamlit Community Cloud hot reloads.
+ROOT=Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0,str(ROOT))
+try:
+    import numpy as np
+    import pandas as pd
+    from sa_release_26.presets import EXAMPLES, DISCOVERY
+    from sa_release_26.source_view import render_original
+    from sa_release_26.discovery import discover, criteria_text
+    from sa_release_26.market_data import CATALOG, label, normalize_symbols, search_quotes, fetch_prices
+    from sa_release_26.engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress, ranked_cointegration, history_sensitivity, relationship_assessment
+    from sa_release_26.research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
+except ImportError as exc:
+    logging.getLogger(__name__).exception('Release 2.6 startup import failed')
+    st.error('Release 2.6 could not initialise a required Python module.')
+    st.caption('Open Manage app → Reboot app to reload the deployment. If the issue persists, check the Streamlit logs for the startup import failure.')
+    st.code(f'Import category: {type(exc).__name__}; module: {exc.name or "not specified"}')
+    st.stop()
+
+if st.session_state.get('_sa_release')!='2.6':
+    for _key in ('research','research_error','history_result','queued_example','active_example','original_study','scanner_pair','scanner_rank'):
+        st.session_state.pop(_key,None)
+    st.session_state['_sa_release']='2.6'
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.5</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.6</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
@@ -142,6 +162,8 @@ with st.expander('Example methodology and historical windows'):
     st.caption('The five modern adaptations/discovery presets use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
     st.markdown('[GitHub: worked example results and interpretations](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/RESULTS.md)')
 
+if st.session_state.get('original_study') not in (None,'chan'):
+    st.session_state.pop('original_study',None)
 if st.session_state.get('original_study'):
     st.button('Return to custom research',key='exit_original',on_click=exit_original)
     render_original(st.session_state['original_study'],download)
