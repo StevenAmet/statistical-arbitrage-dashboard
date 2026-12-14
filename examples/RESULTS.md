@@ -1,6 +1,6 @@
 # Five worked examples — historical backtests
 
-Generated: 2026-12-14 20:04 UTC. Source: Yahoo Finance adjusted daily closes; exact presets from the application.
+Generated: 2026-12-14 20:14 UTC. Source: Yahoo Finance adjusted daily closes; exact presets from the application.
 No synthetic data is substituted. Figures are net of modelled transaction and borrowing costs, not recommendations or forecasts. Historical data can be revised by its provider.
 
 All examples use 100,000 starting capital in USD, 60% chronological training, 40% holdout, 1× gross exposure, 5 bps per leg notional, 2% annual short borrow, next-common-close execution and compulsory final liquidation. Entry/exit thresholds are given per example.
@@ -52,7 +52,7 @@ Two large US technology companies with shared sector exposure but different busi
 
 ### Interpretation
 
-- **Profitability:** Net return of 1.51% changes USD 100,000 to USD 101,512.65. The frictionless 50/50 buy-and-hold reference returned 241.99%; strategy minus reference is -240.47 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of 1.51% changes USD 100,000 to USD 101,512.66. The frictionless 50/50 buy-and-hold reference returned 241.99%; strategy minus reference is -240.47 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe 0.13 is modest by rough research conventions. Reference Sharpe: 2.32. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -12.63% implies 14.45% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.63469 does not reject the no-cointegration null at 5%. Correlation 0.63 is not evidence of cointegration. Estimated half-life: 129.03 sessions (N/A if not estimable).
@@ -119,13 +119,13 @@ Two overlapping US equity ETFs. QQQ is more technology-oriented than SPY; persis
 | Normalised price distance (MSE) | 0.05207 |
 | Correlation (daily returns) | 0.93 |
 | Engle-Granger p-value | 0.80840 |
-| Residual ADF p-value (descriptive) | 0.59824 |
+| Residual ADF p-value (descriptive) | 0.59825 |
 | Half-life (sessions) | 122.54 |
 | Log-price hedge beta | 1.11 |
 
 ### Interpretation
 
-- **Profitability:** Net return of -4.18% changes USD 100,000 to USD 95,815.37. The frictionless 50/50 buy-and-hold reference returned 75.75%; strategy minus reference is -79.94 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of -4.18% changes USD 100,000 to USD 95,815.41. The frictionless 50/50 buy-and-hold reference returned 75.75%; strategy minus reference is -79.94 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe -0.76 is negative by rough research conventions. Reference Sharpe: 1.92. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -6.00% implies 6.38% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.80840 does not reject the no-cointegration null at 5%. Correlation 0.93 is not evidence of cointegration. Estimated half-life: 122.54 sessions (N/A if not estimable).
@@ -198,7 +198,7 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 
 ### Interpretation
 
-- **Profitability:** Net return of 0.77% changes USD 100,000 to USD 100,766.81. The frictionless 50/50 buy-and-hold reference returned 10.00%; strategy minus reference is -9.23 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of 0.77% changes USD 100,000 to USD 100,766.87. The frictionless 50/50 buy-and-hold reference returned 10.00%; strategy minus reference is -9.23 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe 0.08 is modest by rough research conventions. Reference Sharpe: 0.28. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -9.58% implies 10.59% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.22931 does not reject the no-cointegration null at 5%. Correlation 0.79 is not evidence of cointegration. Estimated half-life: 20.77 sessions (N/A if not estimable).
@@ -246,7 +246,7 @@ A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006
 |---|---:|
 | Calmar ratio | -0.17 |
 | Profit factor | 0.70 |
-| Average trade P&L | -245.73 |
+| Average trade P&L | -245.72 |
 | Time invested | 49.21% |
 | Annualised turnover | 988.07% |
 | Total return | -2.21% |
@@ -271,7 +271,7 @@ A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006
 
 ### Interpretation
 
-- **Profitability:** Net return of -2.21% changes USD 100,000 to USD 97,788.47. The frictionless 50/50 buy-and-hold reference returned -3.90%; strategy minus reference is +1.69 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of -2.21% changes USD 100,000 to USD 97,788.49. The frictionless 50/50 buy-and-hold reference returned -3.90%; strategy minus reference is +1.69 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe -0.26 is negative by rough research conventions. Reference Sharpe: -0.09. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -6.45% implies 6.90% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.09603 does not reject the no-cointegration null at 5%. Correlation 0.77 is not evidence of cointegration. Estimated half-life: 27.10 sessions (N/A if not estimable).
@@ -335,7 +335,7 @@ No adjusted-significant candidate: the selected pair is exploratory.
 |---|---:|
 | Calmar ratio | -0.02 |
 | Profit factor | 0.95 |
-| Average trade P&L | -85.48 |
+| Average trade P&L | -85.47 |
 | Time invested | 23.24% |
 | Annualised turnover | 994.50% |
 | Total return | -1.37% |
@@ -347,9 +347,23 @@ No adjusted-significant candidate: the selected pair is exploratory.
 | Trades | 16 |
 | Win rate | 50.00% |
 | Trading costs | 1,978.65 |
-| Borrow costs | 1,072.96 |
+| Borrow costs | 1,072.97 |
 
 Net return -1.37%, versus 77.15% for the frictionless 50/50 reference. Strategy Sharpe 0.02 versus reference 0.67. The pair was ranked by training p-values, not holdout returns. Contemporary universe selection creates survivorship/selection bias.
+
+## Original publication studies (separate from modern adaptations)
+
+### Chan (2013), Example 3.3
+
+EWA/EWC, 26 April 2006–9 April 2012; price levels, delta 0.0001, measurement variance 0.001, zero initial state and covariance, entry and exit at the corresponding ±1 forecast-SD boundary, previous-close positions, gross-notional daily return denominator and no transaction/borrow costs. No 60/40 holdout. Published APR 26.2%, Sharpe 2.4 (rounded).
+
+**Calculated original-method comparison using Yahoo adjusted prices:** APR 17.14%; Sharpe 1.86; total return 156.43%; 1500 observed sessions. Not an original-data verification: fixed noise variance is sensitive to data vintage and price scale. The app accepts the author’s companion MAT file for a data-vintage match.
+
+### Gatev et al. (2006), Figure 1
+
+Kennecott and Uniroyal, pair 5. Figure caption: August 1963–January 1964; body text: August 1962 start (source inconsistency). Twelve-month formation, six-month trading, 2 historical gap SD entry, crossing exit, one dollar long and short at entry, final liquidation. Published illustration reports five openings and the first opening/closing on trading days 7/36. No verified original CRSP price series is available to this app, so no numerical replication is claimed. The dashboard accepts a licensed historical CSV; KO/PEP above is only a modern adaptation.
+
+[Figure 1 and paper](https://depot.som.yale.edu/icf/papers/fileuploads/2573/original/08-03.pdf#page=44)
 
 ## Research limitations
 
