@@ -1,5 +1,7 @@
 import io
 from dataclasses import asdict
+from datetime import date, timedelta
+from presets import EXAMPLES
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -9,7 +11,7 @@ from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.1</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.2</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
@@ -97,6 +99,23 @@ def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, s
                     if np.isfinite(v): ws.write_number(i,1,v,pct if k in PCT else num)
     return buf.getvalue()
 
+def apply_example(example):
+    for key,value in example.widget_values().items():
+        st.session_state[key]=value
+    st.session_state['queued_example']=example.id
+    st.session_state['active_example']=example.id
+
+st.markdown('### One-click research examples')
+st.caption('Fixed dates and preconfigured assumptions. Select an example to populate the sidebar and run a Yahoo Finance backtest automatically. Edit the filters afterwards to explore alternatives.')
+for col,example in zip(st.columns(4),EXAMPLES):
+    col.button(example.title,key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True,help=example.rationale)
+    col.caption(example.method)
+with st.expander('Example methodology and historical windows'):
+    for example in EXAMPLES:
+        st.markdown(f'**{example.title}** · {example.start} to {example.end} (exclusive) · {example.method}. {example.rationale}')
+    st.caption('All four use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
+    st.markdown('[GitHub: four example results and interpretations](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/RESULTS.md)')
+
 with st.sidebar:
     st.header('Research settings')
     mode=st.radio('Mode',['Pairs Trading Lab','Pair Scanner'],key='research_mode')
@@ -104,19 +123,21 @@ with st.sidebar:
     upload=None; tickers=[]; confirmed=True
     if source=='Yahoo Finance':
         tickers=symbol_picker(mode)
-        start=st.date_input('Start date',pd.Timestamp.today().date()-pd.Timedelta(days=365*5)); end=st.date_input('End date (exclusive)',pd.Timestamp.today().date())
+        start=st.date_input('Start date',date.today()-timedelta(days=365*5),min_value=date(1990,1,1),max_value=date.today()+timedelta(days=1),key='start_date'); end=st.date_input('End date (exclusive)',date.today(),min_value=date(1990,1,1),max_value=date.today()+timedelta(days=1),key='end_date')
     elif source=='CSV upload':
         upload=st.file_uploader('CSV: Date column plus one column per ticker',type=['csv']); confirmed=st.checkbox('Prices share the same currency and are split/dividend adjusted'); unit=st.text_input('Capital currency / unit','EUR')
-    method=st.selectbox('Model',METHODS,help='Kalman: dynamic regression. OLS: fixed or rolling regression. Bollinger: log ratio. OU: AR(1) mean reversion. Gatev: normalised price distance with equal-dollar legs.'); window=st.slider('Calibration / rolling window',20,180,60,10,help='Initial Kalman and rolling lookback. Fixed OLS and distance formation use the full training sample.')
-    entry=st.slider('Entry |Z|',.5,4.,2.,.25); exit_=st.slider('Exit |Z|',0.,1.5,.25,.25); stop=st.slider('Stop |Z|',2.5,8.,4.,.25)
-    delta=st.select_slider('Kalman adaptation (delta)',options=[.00001,.0001,.001,.01,.05],value=.0001)
-    capital=st.number_input('Starting capital (quote currency units)',1000.,100000000.,100000.,1000.)
-    gross=st.slider('Gross exposure multiple',.25,2.,1.,.25); fees=st.number_input('Trading cost (bps per leg notional)',0.,100.,5.); borrow=st.number_input('Annual short borrow cost (%)',0.,100.,2.)
-    train=st.slider('Training fraction',.4,.8,.6,.05); max_hold=st.slider('Maximum holding sessions',5,120,40)
-    compare=st.checkbox('Compare all six models on same holdout',True)
+    method=st.selectbox('Model',METHODS,key='model',help='Kalman: dynamic regression. OLS: fixed or rolling regression. Bollinger: log ratio. OU: AR(1) mean reversion. Gatev: normalised price distance with equal-dollar legs.'); window=st.slider('Calibration / rolling window',20,180,60,10,key='lookback',help='Initial Kalman and rolling lookback. Fixed OLS and distance formation use the full training sample.')
+    entry=st.slider('Entry |Z|',.5,4.,2.,.25,key='entry_z'); exit_=st.slider('Exit |Z|',0.,1.5,.25,.25,key='exit_z'); stop=st.slider('Stop |Z|',2.5,8.,4.,.25,key='stop_z')
+    delta=st.select_slider('Kalman adaptation (delta)',options=[.00001,.0001,.001,.01,.05],value=.0001,key='kalman_delta')
+    capital=st.number_input('Starting capital (quote currency units)',1000.,100000000.,100000.,1000.,key='initial_capital')
+    gross=st.slider('Gross exposure multiple',.25,2.,1.,.25,key='gross_exposure'); fees=st.number_input('Trading cost (bps per leg notional)',0.,100.,5.,key='fee_bps'); borrow=st.number_input('Annual short borrow cost (%)',0.,100.,2.,key='borrow_rate')
+    train=st.slider('Training fraction',.4,.8,.6,.05,key='training_fraction'); max_hold=st.slider('Maximum holding sessions',5,120,40,key='max_holding')
+    compare=st.checkbox('Compare all six models on same holdout',True,key='compare_models')
     run=st.button('Run research',type='primary',key='run_research',use_container_width=True)
 
-if run:
+queued=st.session_state.pop('queued_example',None)
+if run or queued:
+    if run and not queued: st.session_state.pop('active_example',None)
     st.session_state.pop('research',None)
     st.session_state.pop('research_error',None)
     try:
@@ -152,6 +173,11 @@ if 'research' not in st.session_state:
     st.markdown('### Start with the synthetic demo\nRun research from the sidebar, or enter two real tickers. The demo is deliberately generated with a mean-reverting relationship and is not evidence of live performance.')
     st.stop()
 p,c,unit,source,mode,compare=st.session_state['research']
+if st.session_state.get('active_example'):
+    chosen=next((x for x in EXAMPLES if x.id==st.session_state['active_example']),None)
+    if chosen:
+        st.markdown(f'**Research example: {chosen.title}**')
+        st.caption(chosen.rationale)
 st.success(f'Data ready: {", ".join(p.columns)} · {len(p):,} common sessions · {unit}')
 st.caption(f'Active run: {source} | {mode} | {c.method} | {p.index.min():%Y-%m-%d} to {p.index.max():%Y-%m-%d}. Change settings and click Run research to refresh.')
 try:

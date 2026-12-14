@@ -6,6 +6,21 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** Pending first Streamlit Community Cloud deployment. Add the confirmed URL here after deployment.
 
+## Version 2.2 — one-click research examples
+
+Select an example on the dashboard to automatically populate all sidebar filters and execute its backtest. The fixed windows make the results reproducible.
+
+| Example | Assets | Strategy | Dates |
+|---|---|---|---|
+| 01 | META / AAPL | Rolling OLS | 2020–2024 |
+| 02 | SPY / QQQ | Bollinger ratio | 2020–2024 |
+| 03 | EWA / EWC | Chan-inspired Kalman Filter | 26 Apr 2006–9 Apr 2012 |
+| 04 | KO / PEP | Gatev-inspired distance pairs | 2020–2024 |
+
+**[View the four historical example results and detailed financial interpretations](examples/RESULTS.md).** Results are calculated with the same engine and fixed configuration used by the app. A dedicated GitHub Actions workflow generates the report and publishes it to this repository; if a data request fails, it reports the failure explicitly. Run `python generate_examples.py` locally to reproduce the report.
+
+The Chan preset uses the original ETF pair and historical period, but our thresholds, holdout, log-price model and execution differ from the original book. KO/PEP is a modern illustration of Gatev's methodology, not a claim of a specific pair from the paper.
+
 ## Version 2.1 — security search and scanner reliability
 
 - Search by ticker or company name using a built-in catalogue of commonly traded equities, ETFs and other instruments. The optional Yahoo lookup adds global listings on demand; exact ticker entry is also supported.
