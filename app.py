@@ -16,24 +16,25 @@ try:
     import numpy as np
     import pandas as pd
     from sa_release_26.presets import EXAMPLES, DISCOVERY
+    from sa_adaptive_27.view import render as render_adaptive
     from sa_release_26.source_view import render_original
     from sa_release_26.discovery import discover, criteria_text
     from sa_release_26.market_data import CATALOG, label, normalize_symbols, search_quotes, fetch_prices
     from sa_release_26.engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress, ranked_cointegration, history_sensitivity, relationship_assessment
     from sa_release_26.research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 except ImportError as exc:
-    logging.getLogger(__name__).exception('Release 2.6 startup import failed')
-    st.error('Release 2.6 could not initialise a required Python module.')
+    logging.getLogger(__name__).exception('Release 2.7 startup import failed')
+    st.error('Release 2.7 could not initialise a required Python module.')
     st.caption('Open Manage app → Reboot app to reload the deployment. If the issue persists, check the Streamlit logs for the startup import failure.')
     st.code(f'Import category: {type(exc).__name__}; module: {exc.name or "not specified"}')
     st.stop()
 
-if st.session_state.get('_sa_release')!='2.6':
-    for _key in ('research','research_error','history_result','queued_example','active_example','original_study','scanner_pair','scanner_rank'):
+if st.session_state.get('_sa_release')!='2.7':
+    for _key in ('research','research_error','history_result','queued_example','active_example','original_study','scanner_pair','scanner_rank','adaptive_mode','adaptive_result','adaptive_error','adaptive_auto'):
         st.session_state.pop(_key,None)
-    st.session_state['_sa_release']='2.6'
+    st.session_state['_sa_release']='2.7'
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.6</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.7</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
@@ -122,6 +123,7 @@ def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, s
     return buf.getvalue()
 
 def apply_example(example):
+    st.session_state.pop('adaptive_mode',None)
     st.session_state.pop('original_study',None)
     settings=example.widget_values()
     if example.id=='discovery':
@@ -137,6 +139,7 @@ def apply_example(example):
 st.markdown('### One-click research examples')
 st.caption('Select a modern example to populate the sidebar and run a backtest, or select an original publication study to inspect its fixed methodology and data requirements.')
 def select_original(which):
+    st.session_state.pop('adaptive_mode',None)
     st.session_state['original_study']=which
 
 def exit_original():
@@ -156,11 +159,32 @@ with st.expander('Chan: modern risk-managed adaptation'):
     st.caption('The modern adaptation retains a 60/40 holdout, fees and risk controls. Example 04 uses accessible KO/PEP data and the Gatev-inspired distance method, not a reconstruction of Figure 1.')
 st.button(DISCOVERY.title,key='example_discovery',on_click=apply_example,args=(DISCOVERY,),use_container_width=True,help=DISCOVERY.rationale)
 st.caption('20 equities · 190 candidate pairs · 2015–2024 · statistical screening + net-return validation + locked final test')
+def select_adaptive():
+    st.session_state.pop('original_study',None)
+    st.session_state['adaptive_mode']=True
+    st.session_state['adaptive_auto']=True
+    from sa_adaptive_27.engine import UNIVERSE,START,END,TEST_START
+    st.session_state.update(adaptive_symbols=list(UNIVERSE),adaptive_start=date.fromisoformat(START),
+                            adaptive_end=date.fromisoformat(END),adaptive_test=date.fromisoformat(TEST_START),
+                            adaptive_capital=100000.,adaptive_fee=5.,adaptive_borrow=2.,adaptive_gross=1.,
+                            adaptive_slots=5,adaptive_shortlist=8)
+
+def exit_adaptive():
+    st.session_state.pop('adaptive_mode',None)
+
+st.button('06 | Adaptive Statistical Arbitrage & Portfolio Optimisation',key='example_adaptive',on_click=select_adaptive,use_container_width=True)
+st.caption('30 stocks and ETFs · 435 candidate pairs · quarterly model selection · up to five independent sleeves')
+st.markdown('[Adaptive example results and methodology](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/ADAPTIVE.md)')
 with st.expander('Example methodology and historical windows'):
     for example in (*EXAMPLES,DISCOVERY):
         st.markdown(f'**{example.title}** · {example.start} to {example.end} (exclusive) · {example.method}. {example.rationale}')
     st.caption('The five modern adaptations/discovery presets use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
     st.markdown('[GitHub: worked example results and interpretations](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/RESULTS.md)')
+
+if st.session_state.get('adaptive_mode'):
+    st.button('Return to custom research',key='exit_adaptive',on_click=exit_adaptive)
+    render_adaptive()
+    st.stop()
 
 if st.session_state.get('original_study') not in (None,'chan'):
     st.session_state.pop('original_study',None)

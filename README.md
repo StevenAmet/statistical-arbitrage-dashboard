@@ -6,6 +6,12 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** https://statistical-arbitrage-dashboard-sa.streamlit.app/
 
+## Version 2.7 — Adaptive Statistical Arbitrage & Portfolio Optimisation
+
+**[Example 06: adaptive portfolio results and financial interpretation](examples/ADAPTIVE.md)**
+
+The original single-pair discovery remains available. The new engine uses a fixed 30-stock/ETF preset (435 combinations), custom universe up to 50, rolling quarterly selection, all six models with a two-configuration grid, and up to five non-overlapping equal-sized capital sleeves. Each quarter screens all return correlations, tests up to 24 pairs for cointegration, and validates up to eight pairs on a separate trailing two-year period after a two-year formation period. Hurdles: positive return in both validation halves, Sharpe ≥ 0.5, ≥5 trades, drawdown no worse than −20%, and positive return under doubled costs. The highest validation Sharpe configurations are allocated, without shared tickers; unused capital stays in cash. No final-quarter returns enter selection. Positions are closed at each quarter end, with transaction and borrow costs included. The dedicated report workflow produces actual net results, quarterly attribution and selected models. No promised positive returns; the fixed contemporary universe has survivorship bias, and previously inspected dates are not a pristine holdout. The bounded shortlist and parameter grid are deliberate free-hosting computational trade-offs.
+
 ## Version 2.6 — deployment reliability
 
 All runtime modules now live in an isolated release package (`sa_release_26`), with relative imports inside that package. This avoids stale top-level module collisions during Streamlit hot reloads. The app resets transient research objects on a release change and displays a diagnostic if a required import fails. Older modules remain for compatibility with existing scripts. No trading rules or example parameters were intentionally changed.
