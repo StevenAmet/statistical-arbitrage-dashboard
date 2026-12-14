@@ -1,6 +1,6 @@
 # Five worked examples — historical backtests
 
-Generated: 2026-12-14 20:25 UTC. Source: Yahoo Finance adjusted daily closes; exact presets from the application.
+Generated: 2026-12-14 20:29 UTC. Source: Yahoo Finance adjusted daily closes; exact presets from the application.
 No synthetic data is substituted. Figures are net of modelled transaction and borrowing costs, not recommendations or forecasts. Historical data can be revised by its provider.
 
 All examples use 100,000 starting capital in USD, 60% chronological training, 40% holdout, 1× gross exposure, 5 bps per leg notional, 2% annual short borrow, next-common-close execution and compulsory final liquidation. Entry/exit thresholds are given per example.
@@ -52,7 +52,7 @@ Two large US technology companies with shared sector exposure but different busi
 
 ### Interpretation
 
-- **Profitability:** Net return of 1.51% changes USD 100,000 to USD 101,512.63. The frictionless 50/50 buy-and-hold reference returned 241.99%; strategy minus reference is -240.47 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of 1.51% changes USD 100,000 to USD 101,512.65. The frictionless 50/50 buy-and-hold reference returned 241.99%; strategy minus reference is -240.47 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe 0.13 is modest by rough research conventions. Reference Sharpe: 2.32. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -12.63% implies 14.45% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.63469 does not reject the no-cointegration null at 5%. Correlation 0.63 is not evidence of cointegration. Estimated half-life: 129.03 sessions (N/A if not estimable).
@@ -184,7 +184,7 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 | Max drawdown | -9.58% |
 | Trades | 32 |
 | Win rate | 59.38% |
-| Trading costs | 3,443.50 |
+| Trading costs | 3,443.51 |
 | Borrow costs | 1,824.24 |
 
 | Training diagnostic | Value |
@@ -198,11 +198,11 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 
 ### Interpretation
 
-- **Profitability:** Net return of 0.77% changes USD 100,000 to USD 100,766.93. The frictionless 50/50 buy-and-hold reference returned 10.00%; strategy minus reference is -9.23 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of 0.77% changes USD 100,000 to USD 100,766.95. The frictionless 50/50 buy-and-hold reference returned 10.00%; strategy minus reference is -9.23 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe 0.08 is modest by rough research conventions. Reference Sharpe: 0.28. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -9.58% implies 10.59% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.22931 does not reject the no-cointegration null at 5%. Correlation 0.79 is not evidence of cointegration. Estimated half-life: 20.77 sessions (N/A if not estimable).
-- **Trade evidence:** 32 closed trades; net win rate 59.38%; transaction fees USD 3,443.50; borrow costs USD 1,824.24. Trade observations can be dependent; the count does not prove robustness.
+- **Trade evidence:** 32 closed trades; net win rate 59.38%; transaction fees USD 3,443.51; borrow costs USD 1,824.24. Trade observations can be dependent; the count does not prove robustness.
 
 ### Cost sensitivity
 
@@ -229,7 +229,7 @@ Combined walk-forward return: 1.98%. Each evaluation block is non-overlapping, s
 |---|---|---:|---:|---:|---:|---|
 | Original formation | 2006-04-26 | 900 | 0.22931 | 0.77% | 0.08 | Full requested history |
 | 3-year formation | 2006-11-20 | 755 | 0.38159 | -0.21% | 0.01 | Full requested history |
-| 5-year formation | 2004-11-19 | 1259 | 0.32465 | -2.31% | -0.15 | Full requested history |
+| 5-year formation | 2004-11-19 | 1259 | 0.32464 | -2.31% | -0.15 | Full requested history |
 | 10-year formation | 1999-11-19 | 2515 | 0.51678 | 1.10% | 0.15 | Full requested history |
 
 All rows share the original holdout dates and parameters. Longer training can increase power or introduce obsolete regimes; this table is exploratory, not an optimisation.
@@ -271,7 +271,7 @@ A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006
 
 ### Interpretation
 
-- **Profitability:** Net return of -2.21% changes USD 100,000 to USD 97,788.51. The frictionless 50/50 buy-and-hold reference returned -3.90%; strategy minus reference is +1.69 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of -2.21% changes USD 100,000 to USD 97,788.50. The frictionless 50/50 buy-and-hold reference returned -3.90%; strategy minus reference is +1.69 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe -0.26 is negative by rough research conventions. Reference Sharpe: -0.09. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -6.45% implies 6.90% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.09603 does not reject the no-cointegration null at 5%. Correlation 0.77 is not evidence of cointegration. Estimated half-life: 27.10 sessions (N/A if not estimable).
@@ -324,7 +324,7 @@ Screen all pairs using formation-only cointegration, then test up to 40 candidat
 | PEP / PG | 0.14430 | 1.00000 | 4.93% | 0.36 | 1.50% | Fails validation hurdles |
 | KO / MCD | 0.01808 | 1.00000 | 4.57% | 0.33 | 2.42% | Fails validation hurdles |
 | LOW / SBUX | 0.02643 | 1.00000 | 2.29% | 0.16 | -0.10% | Fails validation hurdles |
-| JPM / BAC | 0.12717 | 1.00000 | 0.23% | 0.05 | -2.97% | Fails validation hurdles |
+| JPM / BAC | 0.12716 | 1.00000 | 0.23% | 0.05 | -2.97% | Fails validation hurdles |
 | KO / SBUX | 0.01211 | 1.00000 | -3.70% | -0.05 | -6.36% | Fails validation hurdles |
 | MA / LOW | 0.04657 | 1.00000 | -4.49% | -0.07 | -6.96% | Fails validation hurdles |
 | PEP / XOM | 0.08974 | 1.00000 | -3.01% | -0.10 | -4.55% | Fails validation hurdles |
