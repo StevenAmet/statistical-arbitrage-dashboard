@@ -153,3 +153,47 @@ def cost_stress(prices,c):
         l,_,t,_,_=backtest(prices,cc)
         rows.append({'Cost multiple':mult,'Fee bps':cc.cost_bps,'Borrow %':cc.borrow_pct,**metrics(l,t,cc.capital)})
     return pd.DataFrame(rows)
+
+
+def ranked_cointegration(ranking):
+    """Stable ranking based exclusively on formation statistics."""
+    return ranking.sort_values(['Adjusted p-value (BY)','Engle-Granger p-value','X','Y'],
+                               na_position='last').reset_index(drop=True)
+
+
+def history_sensitivity(prices,c,holdout_start,baseline_start):
+    """Different formation lengths, identical holdout dates and starting capital."""
+    p=clean(prices); boundary=pd.Timestamp(holdout_start)
+    rows=[]
+    for label,start in [('Original formation',pd.Timestamp(baseline_start))]+[
+        (f'{y}-year formation',boundary-pd.DateOffset(years=y)) for y in (3,5,10)]:
+        q=p.loc[start:]; cut=int((q.index<boundary).sum())
+        try:
+            if q.index[cut]!=boundary: raise ValueError('Holdout boundary unavailable.')
+            l,_,t,d,_=backtest(q,c,cut_override=cut)
+            rows.append({'Window':label,'Requested start':start,'Actual start':q.index[0],
+                         'Training sessions':cut,'Holdout start':boundary,'Holdout end':l.index[-1],
+                         'Engle-Granger p-value':d['Engle-Granger p-value'],
+                         'Half-life (sessions)':d['Half-life (sessions)'],**metrics(l,t,c.capital),
+                         'Status':'Full requested history' if q.index[0]<=start+pd.Timedelta(days=10) else 'Shorter available history'})
+        except (ValueError,IndexError,np.linalg.LinAlgError) as exc:
+            rows.append({'Window':label,'Requested start':start,'Status':str(exc)})
+    return pd.DataFrame(rows)
+
+
+def relationship_assessment(d,method):
+    p=d.get('Engle-Granger p-value',np.nan)
+    if not np.isfinite(p): status='Not estimable'
+    elif p<.01: status='Evidence at 1%'
+    elif p<.05: status='Evidence at 5%'
+    elif p<.10: status='Weak evidence at 10%; not significant at 5%'
+    else: status='Insufficient evidence at 5%'
+    relevance={
+        'Kalman Filter':'Static Engle–Granger is a diagnostic, not a direct test of the time-varying Kalman relationship. Check innovation stability, beta changes and holdout results.',
+        'Rolling OLS':'A static test does not establish stability of rolling hedge estimates. Check regime changes and holdout performance.',
+        'Fixed OLS':'A stationary fixed regression residual is central to this mean-reversion rationale; weak evidence is a material caution.',
+        'OU spread':'Stationarity is central to the OU assumption. Weak evidence and unstable half-life warrant caution.',
+        'Bollinger ratio':'Engle–Granger estimates a regression slope, whereas this rule uses a unit log-price ratio. A significant test would not itself establish ratio stationarity.',
+        'Distance pairs (Gatev)':'Distance trading selects similar normalised price paths; cointegration is a supplementary diagnostic, not a formal entry requirement.'
+    }.get(method,'Interpret in light of model assumptions.')
+    return status,relevance

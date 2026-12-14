@@ -6,6 +6,13 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** Pending first Streamlit Community Cloud deployment. Add the confirmed URL here after deployment.
 
+## Version 2.3 — pair discovery and historical sensitivity
+
+- Example 05 scans 20 USD equities (190 candidate pairs) over 2015–2024 and automatically evaluates the highest-ranked training candidate. Raw and Benjamini–Yekutieli-adjusted p-values are displayed; if no candidate passes the adjusted 5% threshold the result is explicitly exploratory.
+- Model-specific statistical relationship assessment explains the relevance of static cointegration to each trading rule.
+- The History sensitivity tab compares original, three-, five- and ten-year training histories with identical holdout dates, costs and parameters. Incomplete history is identified; the analysis does not select the best return.
+- The [historical research report](examples/RESULTS.md) includes the discovery result and the fixed-holdout training-history comparison when Yahoo data is available. The original four preset dates remain unchanged to preserve comparability.
+
 ## Version 2.2 — one-click research examples
 
 Select an example on the dashboard to automatically populate all sidebar filters and execute its backtest. The fixed windows make the results reproducible.

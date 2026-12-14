@@ -5,8 +5,9 @@ Yahoo Finance may restrict access. Failures are reported, never simulated.
 from pathlib import Path
 from datetime import datetime, timezone
 import math
-from presets import EXAMPLES
-from engine import backtest,metrics,benchmark_curves,reference_metrics,walk_forward,cost_stress
+import pandas as pd
+from presets import EXAMPLES, DISCOVERY
+from engine import backtest,metrics,benchmark_curves,reference_metrics,walk_forward,cost_stress,scan,ranked_cointegration,history_sensitivity
 from market_data import fetch_prices
 from research_ui import display
 
@@ -29,7 +30,7 @@ def run_example(ex):
 
 def build():
     stamp=datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-    header=['# Four worked examples — historical backtests','',
+    header=['# Five worked examples — historical backtests','',
             f'Generated: {stamp}. Source: Yahoo Finance adjusted daily closes; exact presets from the application.',
             'No synthetic data is substituted. Figures are net of modelled transaction and borrowing costs, not recommendations or forecasts. Historical data can be revised by its provider.',
             '', 'All examples use 100,000 starting capital in USD, 60% chronological training, 40% holdout, 1× gross exposure, 5 bps per leg notional, 2% annual short borrow, next-common-close execution and compulsory final liquidation. Entry/exit thresholds are given per example.',
@@ -71,7 +72,42 @@ def build():
             reason=str(exc).replace('\n',' ').replace('|','/').replace('<','&lt;').replace('>','&gt;')
             section += ['',f'**Result unavailable:** {reason}. No invented figures or substitute prices. Retry the workflow or use the dashboard when market data is accessible.']
             failures.append(ex.id); print(ex.id,'failed',reason,flush=True)
+        if 'r' in locals() and ex.id not in failures:
+            section += ['', '### Training-history sensitivity (same holdout)', '']
+            try:
+                earlier=min(r['p'].index[0],r['cut']-pd.DateOffset(years=10))
+                ext,unit=fetch_prices(ex.tickers,str(earlier.date()),ex.end)
+                if unit!=r['unit']: raise ValueError('Quote currency changed.')
+                ext=pd.concat([ext.loc[ext.index<r['p'].index[0]],r['p']]).sort_index()
+                h=history_sensitivity(ext,c,r['cut'],r['p'].index[0])
+                section += ['| Training window | Actual start | Training sessions | p-value | Net return | Sharpe | Status |','|---|---|---:|---:|---:|---:|---|']
+                for _,x in h.iterrows():
+                    actual=x.get('Actual start',pd.NaT)
+                    section.append(f'| {x["Window"]} | {actual:%Y-%m-%d} | {x.get("Training sessions",0):g} | {fmt("Engle-Granger p-value",x.get("Engle-Granger p-value",float("nan")))} | {fmt("Total return",x.get("Total return",float("nan")))} | {fmt("Sharpe (zero RF)",x.get("Sharpe (zero RF)",float("nan")))} | {x["Status"]} |' if pd.notna(actual) else f'| {x["Window"]} | — | — | — | — | — | {x["Status"]} |')
+                section += ['', 'All rows share the original holdout dates and parameters. Longer training can increase power or introduce obsolete regimes; this table is exploratory, not an optimisation.']
+            except Exception as exc:
+                section += [f'Extended history unavailable: {str(exc)}. Original backtest above remains valid.']
         details.extend(section+[''])
+    section=['## 05 | Quantitative pair discovery','',DISCOVERY.rationale,'',
+             '**Universe:** '+', '.join(DISCOVERY.tickers)+'. Fixed 2015–2024 dates; 60% formation, 40% holdout; Rolling OLS and standard costs.']
+    try:
+        p,unit=fetch_prices(DISCOVERY.tickers,DISCOVERY.start,DISCOVERY.end)
+        c=DISCOVERY.config(); rank=ranked_cointegration(scan(p,c.train_fraction)); best=rank.iloc[0]
+        pair=[best.X,best.Y]; raw=int((rank['Engle-Granger p-value']<.05).sum()); adj=int((rank['Adjusted p-value (BY)']<.05).sum())
+        l,_,t,d,cut=backtest(p[pair],c); m=metrics(l,t,c.capital)
+        header.append('| '+ ' | '.join(['05 — '+ ' / '.join(pair),c.method,*[fmt(k,m[k]) for k in ['Total return','Annualised return','Sharpe (zero RF)','Max drawdown','Trades']]])+' |')
+        section += ['', f'{len(rank)} pairs tested; {raw} raw p-values below 0.05; {adj} adjusted p-values below 0.05. Top-ranked pair: {" / ".join(pair)}. Holdout starts {cut:%Y-%m-%d}.',
+                    'No adjusted-significant candidate: the selected pair is exploratory.' if adj==0 else 'At least one candidate passes the adjusted 5% threshold in formation; this does not guarantee future performance.',
+                    '', '| Rank | Pair | Raw p-value | BY-adjusted p-value |','|---:|---|---:|---:|']
+        for i,x in rank.head(10).iterrows():
+            section.append(f'| {i+1} | {x.X} / {x.Y} | {x["Engle-Granger p-value"]:.5f} | {x["Adjusted p-value (BY)"]:.5f} |')
+        section += ['', '### Top candidate holdout results','', '| Metric | Value |','|---|---:|']+[f'| {k} | {fmt(k,v)} |' for k,v in m.items()]
+        b=reference_metrics(benchmark_curves(p[pair],cut,c.capital)['50/50 buy & hold'],c.capital)
+        section += ['',f'Net return {m["Total return"]:.2%}, versus {b["Total return"]:.2%} for the frictionless 50/50 reference. Strategy Sharpe {fmt("Sharpe (zero RF)",m["Sharpe (zero RF)"])} versus reference {fmt("Sharpe (zero RF)",b["Sharpe (zero RF)"])}. The pair was ranked by training p-values, not holdout returns. Contemporary universe selection creates survivorship/selection bias.']
+    except Exception as exc:
+        header.append('| 05 — Discovery | Rolling OLS | Unavailable | — | — | — | — |')
+        section += ['',f'Discovery unavailable: {str(exc)}. No substituted data.']; failures.append('discovery')
+    details.extend(section+[''])
     end=['## Research limitations','',
          'These are independent adaptations. Chan’s original reported results and Gatev et al.’s published portfolio statistics are not results of this code. The Gatev preset uses a modern selected pair, not the paper’s historical CRSP universe. No margin calls, market impact, FX conversion, borrow availability or live execution are modelled. Repeatedly examining the same holdout is not genuine new out-of-sample evidence. See the project README for methodology.',
          '', 'Reproduce: run **python generate_examples.py** from the repository root after installing requirements.']

@@ -38,3 +38,9 @@ EXAMPLES=(
     Example('gatev','04 | Gatev: KO / PEP',('KO','PEP'),'2020-01-01','2025-01-01',
             'Distance pairs (Gatev)','A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006). KO/PEP is our selected example, not a claim that the original study used this particular pair. The rule uses normalised price divergence, frozen formation volatility and equal-dollar legs.'),
 )
+
+# Fixed, present-day-selected universe; no claim of historical constituent membership.
+DISCOVERY=Example('discovery','05 | Quantitative pair discovery',
+    ('KO','PEP','JPM','BAC','WFC','C','GS','MS','XOM','CVX','COP','SLB','V','MA','HD','LOW','MCD','SBUX','PG','WMT'),
+    '2015-01-01','2025-01-01','Rolling OLS',
+    'Scan 20 established USD equities (190 pairs), rank by training-only Engle–Granger p-value with Benjamini–Yekutieli correction, then evaluate the top candidate on the untouched chronological holdout. This fixed contemporary universe has survivorship/selection bias.')

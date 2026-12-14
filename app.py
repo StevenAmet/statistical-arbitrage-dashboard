@@ -1,17 +1,17 @@
 import io
 from dataclasses import asdict
 from datetime import date, timedelta
-from presets import EXAMPLES
+from presets import EXAMPLES, DISCOVERY
 import numpy as np
 import pandas as pd
 import streamlit as st
 from market_data import CATALOG, label, normalize_symbols, search_quotes, fetch_prices
-from engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress
+from engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress, ranked_cointegration, history_sensitivity, relationship_assessment
 from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.2</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.3</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
@@ -100,7 +100,12 @@ def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, s
     return buf.getvalue()
 
 def apply_example(example):
-    for key,value in example.widget_values().items():
+    settings=example.widget_values()
+    if example.id=='discovery':
+        settings.pop('symbols_lab',None)
+        settings.update(research_mode='Pair Scanner',symbols_scanner=list(example.tickers))
+        st.session_state.pop('scanner_pair',None)
+    for key,value in settings.items():
         st.session_state[key]=value
     st.session_state['queued_example']=example.id
     st.session_state['active_example']=example.id
@@ -110,11 +115,13 @@ st.caption('Fixed dates and preconfigured assumptions. Select an example to popu
 for col,example in zip(st.columns(4),EXAMPLES):
     col.button(example.title,key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True,help=example.rationale)
     col.caption(example.method)
+st.button(DISCOVERY.title,key='example_discovery',on_click=apply_example,args=(DISCOVERY,),use_container_width=True,help=DISCOVERY.rationale)
+st.caption('20 equities · 190 candidate pairs · 2015–2024 · training-only ranking with multiple-testing correction')
 with st.expander('Example methodology and historical windows'):
-    for example in EXAMPLES:
+    for example in (*EXAMPLES,DISCOVERY):
         st.markdown(f'**{example.title}** · {example.start} to {example.end} (exclusive) · {example.method}. {example.rationale}')
-    st.caption('All four use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
-    st.markdown('[GitHub: four example results and interpretations](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/RESULTS.md)')
+    st.caption('All five use USD-listed securities, 100,000 starting capital, 60% formation / 40% holdout, gross exposure 1×, 5 bps trading cost per leg, 2% annual short borrow, next-close execution and 40-session maximum holding. Chan uses 1σ entry / zero exit; the others use 2σ / 0.25σ. These are our independent configurations.')
+    st.markdown('[GitHub: worked example results and interpretations](https://github.com/StevenAmet/statistical-arbitrage-dashboard/blob/main/examples/RESULTS.md)')
 
 with st.sidebar:
     st.header('Research settings')
@@ -162,6 +169,9 @@ if run or queued:
         if mode=='Pair Scanner' and training<80: raise ValueError('Pair Scanner requires at least 80 common training dates. Extend the date range or increase the training fraction.')
         if mode=='Pairs Trading Lab' and p.shape[1]!=2: raise ValueError('Pairs Lab requires exactly two tickers or CSV columns.')
         st.session_state['research']=(p,c,unit,source,mode,compare)
+        st.session_state.pop('history_result',None)
+        st.session_state.pop('scanner_pair',None)
+        st.session_state.pop('scanner_rank',None)
     except Exception as e:
         st.session_state['research_error']=str(e)
 
@@ -174,19 +184,31 @@ if 'research' not in st.session_state:
     st.stop()
 p,c,unit,source,mode,compare=st.session_state['research']
 if st.session_state.get('active_example'):
-    chosen=next((x for x in EXAMPLES if x.id==st.session_state['active_example']),None)
+    chosen=next((x for x in (*EXAMPLES,DISCOVERY) if x.id==st.session_state['active_example']),None)
     if chosen:
         st.markdown(f'**Research example: {chosen.title}**')
         st.caption(chosen.rationale)
 st.success(f'Data ready: {", ".join(p.columns)} · {len(p):,} common sessions · {unit}')
 st.caption(f'Active run: {source} | {mode} | {c.method} | {p.index.min():%Y-%m-%d} to {p.index.max():%Y-%m-%d}. Change settings and click Run research to refresh.')
+@st.cache_data(show_spinner=False,max_entries=8)
+def cached_scan(p,train_fraction):
+    return ranked_cointegration(scan(p,train_fraction))
+
 try:
+    selected_adjusted=None
     if mode=='Pair Scanner':
         st.subheader('Training-only pair discovery')
         with st.spinner('Calculating training-only pair statistics...'):
-            ranking=scan(p,c.train_fraction)
-        rank_by=st.selectbox('Rank pairs by',['Engle-Granger p-value','Normalised price distance (MSE)'],help='Cointegration tests a long-run relationship. Gatev-inspired distance ranks by smallest historical normalised price gap. Both use formation data only.')
-        if rank_by in ranking: ranking=ranking.sort_values(rank_by,na_position='last').reset_index(drop=True)
+            ranking=cached_scan(p,c.train_fraction)
+        raw=int((ranking['Engle-Granger p-value']<.05).sum()); adjusted=int((ranking['Adjusted p-value (BY)']<.05).sum())
+        for col,k,v,h in zip(st.columns(3),['Pairs tested','Raw p < 0.05','Adjusted p < 0.05'],[len(ranking),raw,adjusted],['All unordered pairs on common training dates.','Unadjusted screening may produce false positives when many pairs are tested.','Benjamini–Yekutieli correction accounts for dependent tests.']):
+            col.metric(k,v,help=h)
+        if adjusted==0:
+            st.warning('No candidate passes the 5% multiple-testing-adjusted threshold. The top-ranked pair is exploratory, not statistically confirmed.')
+        else:
+            st.success(f'{adjusted} candidate(s) pass the 5% adjusted threshold on training data. This does not guarantee future convergence.')
+        rank_by=st.selectbox('Rank pairs by',['Adjusted p-value (BY)','Engle-Granger p-value','Normalised price distance (MSE)'],key='scanner_rank',help='BY-adjusted ranking uses formation data only and accounts for dependent tests. Distance uses historical normalised prices.')
+        if rank_by in ranking and rank_by!='Adjusted p-value (BY)': ranking=ranking.sort_values(rank_by,na_position='last',kind='stable').reset_index(drop=True)
         st.dataframe(ranking,use_container_width=True,hide_index=True)
         st.download_button('Download scanner results',ranking.to_csv(index=False),'pair_scan.csv','text/csv')
         st.caption('Ranked using training data only; BY correction adjusts cointegration p-values for dependent multiple tests. No holdout returns enter the ranking. Repeatedly examining holdout pairs may introduce selection bias.')
@@ -196,21 +218,31 @@ try:
             pair=choices[0]; st.info(f'One candidate pair: {pair[0]} / {pair[1]}. Running its holdout backtest automatically.')
         else:
             pair=st.selectbox('Choose pair for holdout evaluation',choices,format_func=lambda x:f'{x[0]} / {x[1]}',key='scanner_pair')
+        selected_adjusted=float(ranking.loc[(ranking.X==pair[0])&(ranking.Y==pair[1]),'Adjusted p-value (BY)'].iloc[0])
+        st.caption(f'Selected {pair[0]} / {pair[1]} | adjusted training p-value {selected_adjusted:.5f}. The initial selection is based on the training rank, not holdout profit.')
         p=p[list(pair)]
     with st.spinner(f'Running {c.method} backtest for {" / ".join(p.columns)}...'):
         ledger,sig,trades,d,cut=backtest(p,c)
         m=metrics(ledger,trades,c.capital)
     pair=' / '.join(p.columns)
     st.subheader(pair+' — holdout results')
-    if np.isfinite(d['Engle-Granger p-value']) and d['Engle-Granger p-value']>=.05:
-        st.warning('Training data does not reject the no-cointegration null at 5%. The backtest still runs; the pair may not have a stable mean-reverting relationship.')
+    st.markdown('#### Statistical relationship assessment')
+    status,relevance=relationship_assessment(d,c.method)
+    for col,k in zip(st.columns(3),['Engle-Granger p-value','Correlation (daily returns)','Half-life (sessions)']):
+        col.metric(k,display(k,d[k]),help=HELP[k])
+    st.markdown(f'**Training evidence:** {status}.')
+    st.caption('The null hypothesis is no cointegration. Failure to reject is not proof of no relationship; a small p-value is not a probability of profitable trading. Half-life is descriptive, not proof of stationarity.')
+    st.info(relevance)
+    if selected_adjusted is not None:
+        st.caption(f'Multiple-testing adjusted p-value for this scanner pair: {selected_adjusted:.5f}.')
+
     if not len(trades):
         st.info('Backtest completed with zero closed trades. The model found no qualifying executed entries under these settings. Flat equity and undefined risk ratios are valid results, not a missing simulation.')
     refs=benchmark_curves(p,cut,c.capital)
     ref_stats={name:reference_metrics(refs[name],c.capital) for name in refs}
     ref_keys=['Total return','Annualised return','Annualised volatility','Sharpe (zero RF)','Max drawdown']
     ref_table=pd.DataFrame([{'Portfolio':'Strategy',**{k:m[k] for k in ref_keys}},*({'Portfolio':name,**v} for name,v in ref_stats.items())])
-    tabs=st.tabs(['Executive summary','Signals & hedge ratio','Model comparison','Diagnostics & learning','Trade ledger / export','Robustness & benchmarks'])
+    tabs=st.tabs(['Executive summary','Signals & hedge ratio','Model comparison','Diagnostics & learning','Trade ledger / export','Robustness & benchmarks','History sensitivity'])
     narrative=report(pair,c,m,d,cut)+' '+interpretation(m,ref_stats['50/50 buy & hold'])
     with tabs[0]:
         for cols,keys in [(st.columns(4),['Total return','Annualised return','Sharpe (zero RF)','Max drawdown']),(st.columns(4),['Annualised volatility','Sortino (zero target)','Trades','Win rate'])]:
@@ -278,6 +310,29 @@ try:
             st.caption('Three non-overlapping evaluation blocks with expanding training; fixed hyperparameters, capital compounded between blocks. Fold-boundary liquidation adds costs. These windows are not independent of research decisions and do not constitute nested optimisation.')
         except Exception as e:
             folds=pd.DataFrame({'Status':[str(e)]}); st.warning(str(e))
+    with tabs[6]:
+        st.subheader('Does a longer training history improve the relationship?')
+        st.caption('Compare the original formation period with 3, 5 and 10 years before the SAME holdout start. Parameters, evaluation dates and starting capital are fixed. More data may improve statistical power, but stale regimes may weaken estimates. No best-window selection or optimisation.')
+        hist_key=(tuple(p.columns),str(p.index[0]),str(p.index[-1]),str(c),str(cut))
+        if st.button('Compare training histories',key='history_compare',disabled=source!='Yahoo Finance',help='Retrieve up to ten years of prior training prices for this pair; no extra paid API.'):
+            try:
+                with st.spinner('Fetching extended history and testing fixed holdout dates...'):
+                    earlier=min(p.index[0],cut-pd.DateOffset(years=10))
+                    extended,extended_unit=download(tuple(p.columns),str(earlier.date()),str((p.index[-1]+pd.Timedelta(days=1)).date()))
+                    if extended_unit!=unit: raise ValueError('Quote currency changed.')
+                    # Keep original observed holdout prices unchanged.
+                    extended=pd.concat([extended.loc[extended.index<p.index[0]],p]).sort_index()
+                    table=history_sensitivity(extended,c,cut,p.index[0])
+                    st.session_state['history_result']=(hist_key,table)
+            except Exception as e: st.warning(f'Longer history unavailable: {e}')
+        if source!='Yahoo Finance': st.info('Extended-history comparison is available for Yahoo Finance research. CSV users can supply a longer history manually.')
+        cached_history=st.session_state.get('history_result')
+        if cached_history and cached_history[0]==hist_key:
+            ht=cached_history[1]
+            cols=[k for k in ['Window','Actual start','Training sessions','Holdout start','Holdout end','Engle-Granger p-value','Total return','Sharpe (zero RF)','Max drawdown','Trades','Status'] if k in ht]
+            st.dataframe(ht[cols].style.format({k:'{:.2%}' for k in ['Total return','Max drawdown'] if k in ht},na_rep='N/A'),hide_index=True,use_container_width=True)
+            st.download_button('Download history comparison',ht.to_csv(index=False),'history_sensitivity.csv','text/csv')
+            st.caption('This is sensitivity analysis on an already observed holdout. Selecting the best result would require a new unseen evaluation period.')
     with tabs[4]:
         st.dataframe(trades,hide_index=True,use_container_width=True); st.dataframe(ledger,use_container_width=True)
         st.download_button('Download Excel research report',excel_bytes(p,c,ledger,sig,trades,m,d,narrative,comparisons,unit,source,ref_table,stress,folds),'pairs_research.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

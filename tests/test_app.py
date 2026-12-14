@@ -67,3 +67,22 @@ def test_all_example_buttons_apply_settings_and_run(monkeypatch):
         assert app.date_input(key='end_date').value.isoformat()==ex.end
         assert any(' / '.join(ex.tickers) in s.value for s in app.subheader)
     assert calls==[(ex.tickers,ex.start,ex.end) for ex in EXAMPLES]
+
+
+def test_discovery_preset(monkeypatch):
+    from presets import DISCOVERY
+    import numpy as np
+    def fake_prices(tickers,start,end):
+        p=demo(); rng=np.random.default_rng(42)
+        out=pd.DataFrame(index=p.index)
+        for i,ticker in enumerate(tickers):
+            out[ticker]=p.DEMO_X*np.exp(rng.normal(0,.01+i*.001,len(p)))
+        return out,'USD'
+    monkeypatch.setattr(market_data,'fetch_prices',fake_prices)
+    app=AppTest.from_file(str(APP),default_timeout=240).run()
+    app.button(key='example_discovery').click().run(timeout=240)
+    assert not app.exception
+    assert not app.error, [e.value for e in app.error]
+    assert app.radio(key='research_mode').value=='Pair Scanner'
+    assert app.multiselect(key='symbols_scanner').value==list(DISCOVERY.tickers)
+    assert any(m.label=='Pairs tested' and m.value=='190' for m in app.metric)
