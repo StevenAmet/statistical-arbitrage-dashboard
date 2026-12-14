@@ -1,6 +1,6 @@
-# Four worked examples — historical backtests
+# Five worked examples — historical backtests
 
-Generated: 2026-12-14 19:52 UTC. Source: Yahoo Finance adjusted daily closes; exact presets from the application.
+Generated: 2026-12-14 20:04 UTC. Source: Yahoo Finance adjusted daily closes; exact presets from the application.
 No synthetic data is substituted. Figures are net of modelled transaction and borrowing costs, not recommendations or forecasts. Historical data can be revised by its provider.
 
 All examples use 100,000 starting capital in USD, 60% chronological training, 40% holdout, 1× gross exposure, 5 bps per leg notional, 2% annual short borrow, next-common-close execution and compulsory final liquidation. Entry/exit thresholds are given per example.
@@ -13,6 +13,7 @@ All examples use 100,000 starting capital in USD, 60% chronological training, 40
 | 02 — SPY / QQQ | Bollinger ratio | -4.18% | -2.11% | -0.76 | -6.00% | 11 |
 | 03 — Chan: EWA / EWC | Kalman Filter | 0.77% | 0.32% | 0.08 | -9.58% | 32 |
 | 04 — Gatev: KO / PEP | Distance pairs (Gatev) | -2.21% | -1.11% | -0.26 | -6.45% | 9 |
+| 05 — SLB / LOW | Rolling OLS | -1.37% | -0.34% | 0.02 | -17.96% | 16 |
 
 ## 01 | META / AAPL
 
@@ -51,7 +52,7 @@ Two large US technology companies with shared sector exposure but different busi
 
 ### Interpretation
 
-- **Profitability:** Net return of 1.51% changes USD 100,000 to USD 101,512.63. The frictionless 50/50 buy-and-hold reference returned 241.99%; strategy minus reference is -240.47 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of 1.51% changes USD 100,000 to USD 101,512.65. The frictionless 50/50 buy-and-hold reference returned 241.99%; strategy minus reference is -240.47 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe 0.13 is modest by rough research conventions. Reference Sharpe: 2.32. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -12.63% implies 14.45% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.63469 does not reject the no-cointegration null at 5%. Correlation 0.63 is not evidence of cointegration. Estimated half-life: 129.03 sessions (N/A if not estimable).
@@ -75,6 +76,17 @@ Two large US technology companies with shared sector exposure but different busi
 | 3 | 2024-05-02 | 2024-12-31 | -9.94% | -1.45 |
 
 Combined walk-forward return: 1.48%. Each evaluation block is non-overlapping, starts flat and closes at its end; parameters are fixed, not optimised.
+
+### Training-history sensitivity (same holdout)
+
+| Training window | Actual start | Training sessions | p-value | Net return | Sharpe | Status |
+|---|---|---:|---:|---:|---:|---|
+| Original formation | 2020-01-02 | 754 | 0.63469 | 1.51% | 0.13 | Full requested history |
+| 3-year formation | 2019-12-30 | 756 | 0.66772 | 1.51% | 0.13 | Full requested history |
+| 5-year formation | 2017-12-29 | 1258 | 0.97862 | 1.51% | 0.13 | Full requested history |
+| 10-year formation | 2012-12-31 | 2517 | 0.98545 | 1.51% | 0.13 | Full requested history |
+
+All rows share the original holdout dates and parameters. Longer training can increase power or introduce obsolete regimes; this table is exploratory, not an optimisation.
 
 ## 02 | SPY / QQQ
 
@@ -107,13 +119,13 @@ Two overlapping US equity ETFs. QQQ is more technology-oriented than SPY; persis
 | Normalised price distance (MSE) | 0.05207 |
 | Correlation (daily returns) | 0.93 |
 | Engle-Granger p-value | 0.80840 |
-| Residual ADF p-value (descriptive) | 0.59825 |
+| Residual ADF p-value (descriptive) | 0.59824 |
 | Half-life (sessions) | 122.54 |
 | Log-price hedge beta | 1.11 |
 
 ### Interpretation
 
-- **Profitability:** Net return of -4.18% changes USD 100,000 to USD 95,815.36. The frictionless 50/50 buy-and-hold reference returned 75.75%; strategy minus reference is -79.94 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of -4.18% changes USD 100,000 to USD 95,815.37. The frictionless 50/50 buy-and-hold reference returned 75.75%; strategy minus reference is -79.94 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe -0.76 is negative by rough research conventions. Reference Sharpe: 1.92. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -6.00% implies 6.38% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.80840 does not reject the no-cointegration null at 5%. Correlation 0.93 is not evidence of cointegration. Estimated half-life: 122.54 sessions (N/A if not estimable).
@@ -138,6 +150,17 @@ Two overlapping US equity ETFs. QQQ is more technology-oriented than SPY; persis
 
 Combined walk-forward return: -4.70%. Each evaluation block is non-overlapping, starts flat and closes at its end; parameters are fixed, not optimised.
 
+### Training-history sensitivity (same holdout)
+
+| Training window | Actual start | Training sessions | p-value | Net return | Sharpe | Status |
+|---|---|---:|---:|---:|---:|---|
+| Original formation | 2020-01-02 | 754 | 0.80840 | -4.18% | -0.76 | Full requested history |
+| 3-year formation | 2019-12-30 | 756 | 0.79071 | -4.18% | -0.76 | Full requested history |
+| 5-year formation | 2017-12-29 | 1258 | 0.80326 | -4.18% | -0.76 | Full requested history |
+| 10-year formation | 2012-12-31 | 2517 | 0.42637 | -4.18% | -0.76 | Full requested history |
+
+All rows share the original holdout dates and parameters. Longer training can increase power or introduce obsolete regimes; this table is exploratory, not an optimisation.
+
 ## 03 | Chan: EWA / EWC
 
 The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the original historical interval. This is a separate log-price, cost-inclusive holdout implementation, not a replication of the book’s raw-price MATLAB example.
@@ -150,7 +173,7 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 |---|---:|
 | Calmar ratio | 0.03 |
 | Profit factor | 1.05 |
-| Average trade P&L | 23.97 |
+| Average trade P&L | 23.96 |
 | Time invested | 76.83% |
 | Annualised turnover | 2913.08% |
 | Total return | 0.77% |
@@ -175,7 +198,7 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 
 ### Interpretation
 
-- **Profitability:** Net return of 0.77% changes USD 100,000 to USD 100,766.92. The frictionless 50/50 buy-and-hold reference returned 10.00%; strategy minus reference is -9.23 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of 0.77% changes USD 100,000 to USD 100,766.81. The frictionless 50/50 buy-and-hold reference returned 10.00%; strategy minus reference is -9.23 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe 0.08 is modest by rough research conventions. Reference Sharpe: 0.28. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -9.58% implies 10.59% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.22931 does not reject the no-cointegration null at 5%. Correlation 0.79 is not evidence of cointegration. Estimated half-life: 20.77 sessions (N/A if not estimable).
@@ -185,7 +208,7 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 
 | Cost multiple | Net return | Sharpe |
 |---:|---:|---:|
-| 0× | 6.26% | 0.47 |
+| 0× | 6.25% | 0.47 |
 | 1× | 0.77% | 0.08 |
 | 2× | -4.44% | -0.30 |
 | 3× | -9.38% | -0.67 |
@@ -200,6 +223,17 @@ The Australia and Canada ETF pair from Chan (2013), Example 3.3, using the origi
 
 Combined walk-forward return: 1.98%. Each evaluation block is non-overlapping, starts flat and closes at its end; parameters are fixed, not optimised.
 
+### Training-history sensitivity (same holdout)
+
+| Training window | Actual start | Training sessions | p-value | Net return | Sharpe | Status |
+|---|---|---:|---:|---:|---:|---|
+| Original formation | 2006-04-26 | 900 | 0.22931 | 0.77% | 0.08 | Full requested history |
+| 3-year formation | 2006-11-20 | 755 | 0.38159 | -0.21% | 0.01 | Full requested history |
+| 5-year formation | 2004-11-19 | 1259 | 0.32465 | -2.31% | -0.15 | Full requested history |
+| 10-year formation | 1999-11-19 | 2515 | 0.51678 | 1.10% | 0.15 | Full requested history |
+
+All rows share the original holdout dates and parameters. Longer training can increase power or introduce obsolete regimes; this table is exploratory, not an optimisation.
+
 ## 04 | Gatev: KO / PEP
 
 A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006). KO/PEP is our selected example, not a claim that the original study used this particular pair. The rule uses normalised price divergence, frozen formation volatility and equal-dollar legs.
@@ -212,7 +246,7 @@ A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006
 |---|---:|
 | Calmar ratio | -0.17 |
 | Profit factor | 0.70 |
-| Average trade P&L | -245.72 |
+| Average trade P&L | -245.73 |
 | Time invested | 49.21% |
 | Annualised turnover | 988.07% |
 | Total return | -2.21% |
@@ -237,7 +271,7 @@ A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006
 
 ### Interpretation
 
-- **Profitability:** Net return of -2.21% changes USD 100,000 to USD 97,788.50. The frictionless 50/50 buy-and-hold reference returned -3.90%; strategy minus reference is +1.69 percentage points. The exposures are not risk-matched.
+- **Profitability:** Net return of -2.21% changes USD 100,000 to USD 97,788.47. The frictionless 50/50 buy-and-hold reference returned -3.90%; strategy minus reference is +1.69 percentage points. The exposures are not risk-matched.
 - **Risk-adjusted return:** Sharpe -0.26 is negative by rough research conventions. Reference Sharpe: -0.09. A Sharpe of 2 means two units of annualised arithmetic excess return per unit of annualised volatility; zero risk-free rate is assumed.
 - **Downside risk:** Maximum drawdown -6.45% implies 6.90% recovery to regain the previous equity peak.
 - **Statistical relationship:** Training Engle–Granger p-value 0.09603 does not reject the no-cointegration null at 5%. Correlation 0.77 is not evidence of cointegration. Estimated half-life: 27.10 sessions (N/A if not estimable).
@@ -261,6 +295,61 @@ A modern consumer-staples illustration of Gatev, Goetzmann and Rouwenhorst (2006
 | 3 | 2024-05-02 | 2024-12-31 | 4.19% | 1.96 |
 
 Combined walk-forward return: 1.15%. Each evaluation block is non-overlapping, starts flat and closes at its end; parameters are fixed, not optimised.
+
+### Training-history sensitivity (same holdout)
+
+| Training window | Actual start | Training sessions | p-value | Net return | Sharpe | Status |
+|---|---|---:|---:|---:|---:|---|
+| Original formation | 2020-01-02 | 754 | 0.09603 | -2.21% | -0.26 | Full requested history |
+| 3-year formation | 2019-12-30 | 756 | 0.08594 | -2.28% | -0.27 | Full requested history |
+| 5-year formation | 2017-12-29 | 1258 | 0.08690 | 2.91% | 0.42 | Full requested history |
+| 10-year formation | 2012-12-31 | 2517 | 0.00646 | 2.91% | 0.30 | Full requested history |
+
+All rows share the original holdout dates and parameters. Longer training can increase power or introduce obsolete regimes; this table is exploratory, not an optimisation.
+
+## 05 | Quantitative pair discovery
+
+Scan 20 established USD equities (190 pairs), rank by training-only Engle–Granger p-value with Benjamini–Yekutieli correction, then evaluate the top candidate on the untouched chronological holdout. This fixed contemporary universe has survivorship/selection bias.
+
+**Universe:** KO, PEP, JPM, BAC, WFC, C, GS, MS, XOM, CVX, COP, SLB, V, MA, HD, LOW, MCD, SBUX, PG, WMT. Fixed 2015–2024 dates; 60% formation, 40% holdout; Rolling OLS and standard costs.
+
+190 pairs tested; 12 raw p-values below 0.05; 0 adjusted p-values below 0.05. Top-ranked pair: SLB / LOW. Holdout starts 2020-12-30.
+No adjusted-significant candidate: the selected pair is exploratory.
+
+| Rank | Pair | Raw p-value | BY-adjusted p-value |
+|---:|---|---:|---:|
+| 1 | SLB / LOW | 0.00586 | 1.00000 |
+| 2 | SLB / SBUX | 0.00722 | 1.00000 |
+| 3 | PEP / SLB | 0.01139 | 1.00000 |
+| 4 | V / HD | 0.01198 | 1.00000 |
+| 5 | LOW / WMT | 0.01749 | 1.00000 |
+| 6 | HD / WMT | 0.01996 | 1.00000 |
+| 7 | MA / WMT | 0.02635 | 1.00000 |
+| 8 | SLB / PG | 0.03186 | 1.00000 |
+| 9 | V / MA | 0.03749 | 1.00000 |
+| 10 | SLB / HD | 0.03884 | 1.00000 |
+
+### Top candidate holdout results
+
+| Metric | Value |
+|---|---:|
+| Calmar ratio | -0.02 |
+| Profit factor | 0.95 |
+| Average trade P&L | -85.48 |
+| Time invested | 23.24% |
+| Annualised turnover | 994.50% |
+| Total return | -1.37% |
+| Annualised return | -0.34% |
+| Annualised volatility | 10.05% |
+| Sharpe (zero RF) | 0.02 |
+| Sortino (zero target) | 0.02 |
+| Max drawdown | -17.96% |
+| Trades | 16 |
+| Win rate | 50.00% |
+| Trading costs | 1,978.65 |
+| Borrow costs | 1,072.96 |
+
+Net return -1.37%, versus 77.15% for the frictionless 50/50 reference. Strategy Sharpe 0.02 versus reference 0.67. The pair was ranked by training p-values, not holdout returns. Contemporary universe selection creates survivorship/selection bias.
 
 ## Research limitations
 
