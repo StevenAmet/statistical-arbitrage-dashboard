@@ -6,7 +6,14 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** https://statistical-arbitrage-dashboard-sa.streamlit.app/
 
-## Version 2.4 — original publication studies
+## Version 2.5 — reproducibility audit and profitability-aware discovery
+
+- Chan original-method panel now reports numerical gaps versus the printed MATLAB reference (26.2252% APR and 2.361162 Sharpe), the exact data window, data fingerprint, and an adjusted/unadjusted Yahoo price comparison. Original companion file is needed to verify exact results; no fitting to published numbers.
+- Example 04 is the executable modern KO/PEP distance-method adaptation. The inaccessible 1960s Figure 1 panel is retired.
+- Example 05 uses a three-way chronological split: for the default 60% development fraction, 40% formation / 20% validation / 40% final test. Scan 190 pairs, shortlist up to 40 by formation p-value with positive hedge beta, validate profitability and costs, lock one candidate by validation Sharpe. Hurdles: positive net return, Sharpe ≥ 0.5, drawdown no worse than −20%, ≥5 trades and positive double-cost return. Raw and BY-adjusted p-values remain visible, not waived or interpreted as proof. If nobody qualifies the rule remains in cash. No final-period performance is used for ranking. Historical universe selection and prior research inspection limit claims of truly unseen performance.
+- [Updated results](examples/RESULTS.md) report both positive and negative final outcomes.
+
+## Version 2.4 — historical changelog (superseded by V2.5)
 
 The main example buttons 03 and 04 now open publication-specific research panels. The former modern adaptations remain available separately and in the historical report.
 

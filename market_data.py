@@ -100,14 +100,14 @@ def search_quotes(query):
         if not results: raise ValueError(f'Yahoo symbol lookup unavailable: {exc}. Use the built-in list or an exact ticker.') from exc
     return results
 
-def fetch_prices(tickers,start,end):
+def fetch_prices(tickers,start,end,adjusted=True):
     tickers=normalize_symbols(tickers)
     if not 2<=len(tickers)<=20: raise ValueError('Select 2–20 distinct listed symbols.')
     frames=[]; currencies=[]
     for ticker in tickers:
         try:
             obj=yf.Ticker(ticker)
-            h=obj.history(start=start,end=end,interval='1d',auto_adjust=True,
+            h=obj.history(start=start,end=end,interval='1d',auto_adjust=adjusted,
                           actions=False,timeout=15,raise_errors=True)
             if h.empty or 'Close' not in h: raise ValueError('No adjusted close history returned')
             try: currency=(obj.history_metadata or {}).get('currency')

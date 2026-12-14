@@ -46,7 +46,7 @@ def test_provider_failure_visible(monkeypatch):
 
 
 def test_all_example_buttons_apply_settings_and_run(monkeypatch):
-    from presets import EXAMPLES
+    from sa_presets_v25 import EXAMPLES
     calls=[]
     def fake_prices(tickers,start,end):
         calls.append((tuple(tickers),start,end))
@@ -70,7 +70,7 @@ def test_all_example_buttons_apply_settings_and_run(monkeypatch):
 
 
 def test_discovery_preset(monkeypatch):
-    from presets import DISCOVERY
+    from sa_presets_v25 import DISCOVERY
     import numpy as np
     def fake_prices(tickers,start,end):
         p=demo(); rng=np.random.default_rng(42)
@@ -88,9 +88,11 @@ def test_discovery_preset(monkeypatch):
     assert any(m.label=='Pairs tested' and m.value=='190' for m in app.metric)
 
 
-def test_original_gatev_panel_without_data():
+def test_gatev_example_returns_results(monkeypatch):
+    def fake_prices(tickers,start,end):
+        p=demo(); p.columns=list(tickers); return p,'USD'
+    monkeypatch.setattr(market_data,'fetch_prices',fake_prices)
     app=AppTest.from_file(str(APP),default_timeout=120).run()
-    app.button(key='original_gatev').click().run()
+    app.button(key='example_gatev').click().run(timeout=120)
     assert not app.exception and not app.error
-    assert any('Figure 1' in x.value for x in app.subheader)
-    assert any('CRSP' in x.value for x in app.info)
+    assert any('KO / PEP' in x.value for x in app.subheader)

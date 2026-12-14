@@ -1,8 +1,9 @@
 import io
 from dataclasses import asdict
 from datetime import date, timedelta
-from sa_presets_v24 import EXAMPLES, DISCOVERY
-from sa_source_view_v24 import render_original
+from sa_presets_v25 import EXAMPLES, DISCOVERY
+from sa_source_view_v25 import render_original
+from sa_discovery_v25 import discover, criteria_text
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -12,7 +13,7 @@ from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.4</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.5</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
 with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
@@ -105,8 +106,9 @@ def apply_example(example):
     settings=example.widget_values()
     if example.id=='discovery':
         settings.pop('symbols_lab',None)
-        settings.update(research_mode='Pair Scanner',symbols_scanner=list(example.tickers))
+        settings.update(research_mode='Pair Scanner',symbols_scanner=list(example.tickers),profit_screen=True)
         st.session_state.pop('scanner_pair',None)
+    if example.id!='discovery': settings['profit_screen']=False
     for key,value in settings.items():
         st.session_state[key]=value
     st.session_state['queued_example']=example.id
@@ -121,19 +123,19 @@ def exit_original():
     st.session_state.pop('original_study',None)
 
 for col,example in zip(st.columns(4),EXAMPLES):
-    if example.id in ('chan','gatev'):
-        title='03 | Chan: original Example 3.3' if example.id=='chan' else '04 | Gatev: original Figure 1'
+    if example.id=='chan':
+        title='03 | Chan: original Example 3.3'
         col.button(title,key='original_'+example.id,on_click=select_original,args=(example.id,),use_container_width=True)
         col.caption('Original publication methodology')
     else:
         col.button(example.title,key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True,help=example.rationale)
         col.caption(example.method)
-with st.expander('Modern risk-managed adaptations of the two publications'):
-    for col,example in zip(st.columns(2),EXAMPLES[2:]):
-        col.button(example.title+' (adaptation)',key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True)
-    st.caption('These retain the modern 60/40 holdout, fees and risk controls; they are not original-source replications.')
+with st.expander('Chan: modern risk-managed adaptation'):
+    example=EXAMPLES[2]
+    st.button(example.title+' (adaptation)',key='example_'+example.id,on_click=apply_example,args=(example,),use_container_width=True)
+    st.caption('The modern adaptation retains a 60/40 holdout, fees and risk controls. Example 04 uses accessible KO/PEP data and the Gatev-inspired distance method, not a reconstruction of Figure 1.')
 st.button(DISCOVERY.title,key='example_discovery',on_click=apply_example,args=(DISCOVERY,),use_container_width=True,help=DISCOVERY.rationale)
-st.caption('20 equities · 190 candidate pairs · 2015–2024 · training-only ranking with multiple-testing correction')
+st.caption('20 equities · 190 candidate pairs · 2015–2024 · statistical screening + net-return validation + locked final test')
 with st.expander('Example methodology and historical windows'):
     for example in (*EXAMPLES,DISCOVERY):
         st.markdown(f'**{example.title}** · {example.start} to {example.end} (exclusive) · {example.method}. {example.rationale}')
@@ -161,6 +163,7 @@ with st.sidebar:
     capital=st.number_input('Starting capital (quote currency units)',1000.,100000000.,100000.,1000.,key='initial_capital')
     gross=st.slider('Gross exposure multiple',.25,2.,1.,.25,key='gross_exposure'); fees=st.number_input('Trading cost (bps per leg notional)',0.,100.,5.,key='fee_bps'); borrow=st.number_input('Annual short borrow cost (%)',0.,100.,2.,key='borrow_rate')
     train=st.slider('Training fraction',.4,.8,.6,.05,key='training_fraction'); max_hold=st.slider('Maximum holding sessions',5,120,40,key='max_holding')
+    profit_screen=st.checkbox('Profitability-aware selection',value=False,key='profit_screen',help=criteria_text()) if mode=='Pair Scanner' else False
     compare=st.checkbox('Compare all six models on same holdout',True,key='compare_models')
     run=st.button('Run research',type='primary',key='run_research',use_container_width=True)
 
@@ -190,7 +193,7 @@ if run or queued:
         if training<c.window+20 or len(p)-training<30: raise ValueError(f'{len(p)} common sessions leave too little training or test data for the chosen lookback. Extend the date range or reduce the lookback.')
         if mode=='Pair Scanner' and training<80: raise ValueError('Pair Scanner requires at least 80 common training dates. Extend the date range or increase the training fraction.')
         if mode=='Pairs Trading Lab' and p.shape[1]!=2: raise ValueError('Pairs Lab requires exactly two tickers or CSV columns.')
-        st.session_state['research']=(p,c,unit,source,mode,compare)
+        st.session_state['research']=(p,c,unit,source,mode,compare,profit_screen)
         st.session_state.pop('history_result',None)
         st.session_state.pop('scanner_pair',None)
         st.session_state.pop('scanner_rank',None)
@@ -204,7 +207,9 @@ if 'research_error' in st.session_state:
 if 'research' not in st.session_state:
     st.markdown('### Start with the synthetic demo\nRun research from the sidebar, or enter two real tickers. The demo is deliberately generated with a mean-reverting relationship and is not evidence of live performance.')
     st.stop()
-p,c,unit,source,mode,compare=st.session_state['research']
+saved=st.session_state['research']
+p,c,unit,source,mode,compare=saved[:6]
+profit_screen=saved[6] if len(saved)>6 else False
 if st.session_state.get('active_example'):
     chosen=next((x for x in (*EXAMPLES,DISCOVERY) if x.id==st.session_state['active_example']),None)
     if chosen:
@@ -216,9 +221,31 @@ st.caption(f'Active run: {source} | {mode} | {c.method} | {p.index.min():%Y-%m-%
 def cached_scan(p,train_fraction):
     return ranked_cointegration(scan(p,train_fraction))
 
+@st.cache_data(show_spinner=False,max_entries=6)
+def cached_discovery(p,config_values):
+    return discover(p,Config(**config_values))
+
 try:
     selected_adjusted=None
-    if mode=='Pair Scanner':
+    if mode=='Pair Scanner' and profit_screen:
+        st.subheader('Profitability-aware quantitative discovery')
+        st.caption(criteria_text())
+        with st.spinner('Screening formation data and testing candidate profitability on validation data...'):
+            ranking,pair,form,end=cached_discovery(p,asdict(c))
+        st.caption(f'Formation: {p.index[0]:%Y-%m-%d} to {p.index[form-1]:%Y-%m-%d} | Validation: {p.index[form]:%Y-%m-%d} to {p.index[end-1]:%Y-%m-%d} | Final test: {p.index[end]:%Y-%m-%d} to {p.index[-1]:%Y-%m-%d}.')
+        for col,k,v in zip(st.columns(4),['Pairs tested','Validated','Passed hurdles','Adjusted p < 0.05'],[len(ranking),int(ranking.Shortlisted.sum()),int(ranking.Eligible.sum()),int((ranking['Adjusted p-value (BY)']<.05).sum())]): col.metric(k,v)
+        cols=['X','Y','Engle-Granger p-value','Adjusted p-value (BY)','Validation return','Validation Sharpe','Validation drawdown','Validation trades','Double-cost return','Screen status']
+        st.dataframe(ranking[cols].style.format({k:'{:.2%}' for k in ['Validation return','Validation drawdown','Double-cost return']},na_rep='N/A'),hide_index=True,use_container_width=True)
+        st.download_button('Download validation rankings',ranking.to_csv(index=False),'validation_rankings.csv','text/csv')
+        if pair is None:
+            st.warning('No candidate meets the pre-set profitability and risk hurdles. The research rule stays in cash; no final-test winner is cherry-picked.')
+            st.metric('Rule allocation to cash','100%',help='No validated pair. Modelled zero-yield cash; no claim of investment suitability.')
+            st.stop()
+        selected=ranking.iloc[0]; selected_adjusted=float(selected['Adjusted p-value (BY)'])
+        st.success(f'Locked candidate: {pair[0]} / {pair[1]} | validation net return {selected["Validation return"]:.2%} | validation Sharpe {selected["Validation Sharpe"]:.2f}.')
+        st.caption('The final evaluation below can be negative even though validation passed. Do not select a different pair after seeing the final result. The universe is selected with present-day knowledge.')
+        p=p[list(pair)]
+    elif mode=='Pair Scanner':
         st.subheader('Training-only pair discovery')
         with st.spinner('Calculating training-only pair statistics...'):
             ranking=cached_scan(p,c.train_fraction)
@@ -256,7 +283,7 @@ try:
     st.caption('The null hypothesis is no cointegration. Failure to reject is not proof of no relationship; a small p-value is not a probability of profitable trading. Half-life is descriptive, not proof of stationarity.')
     st.info(relevance)
     if selected_adjusted is not None:
-        st.caption(f'Multiple-testing adjusted p-value for this scanner pair: {selected_adjusted:.5f}.')
+        st.caption(f'Multiple-testing adjusted p-value for this scanner pair: {selected_adjusted:.5f}. '+('Based on initial formation only; assessment above uses the full pre-holdout training period.' if profit_screen else ''))
 
     if not len(trades):
         st.info('Backtest completed with zero closed trades. The model found no qualifying executed entries under these settings. Flat equity and undefined risk ratios are valid results, not a missing simulation.')
@@ -274,6 +301,7 @@ try:
             col.metric(k,display(k,m[k]),help=HELP[k])
         for col,k in zip(st.columns(3),['Annualised turnover','Trading costs','Borrow costs']):
             col.metric(k,display(k,m[k]),help=HELP[k])
+        if profit_screen and m['Total return']<=0: st.warning('The locked candidate did not make money in the final holdout. This is a genuine failed validation of generalisation; no replacement candidate has been selected using the final result.')
         st.markdown('#### Research interpretation (deterministic agent)'); st.write(narrative)
         equity=pd.concat([ledger.Equity.rename('Strategy'),refs],axis=1)/c.capital
         st.markdown('#### Growth of capital | matched evaluation window')
@@ -285,14 +313,14 @@ try:
         st.markdown('#### Dynamic hedge beta'); st.line_chart(sig.beta); st.markdown('#### Executed portfolio weights'); st.line_chart(ledger[['Weight X','Weight Y']]); st.dataframe(sig.loc[cut:].query("event != ''")[['z','beta','event']],use_container_width=True)
         st.caption('Positive signal means Y is expensive relative to X; short spread means short Y, long X. Regression beta is a log-price elasticity used for approximate dollar hedging, not a share ratio. Gatev uses equal-dollar weights and normalised price distance, not regression beta. Orders use the previous common session’s signal and execute at the next close.')
     rows=[]; curves={}; errors=[]
-    for method_ in (METHODS if compare else (c.method,)):
+    for method_ in (METHODS if compare and not profit_screen else (c.method,)):
         try:
             cc=Config(**{**asdict(c),'method':method_}); l,_,t,_,_=backtest(p,cc); rows.append({'Model':method_,**metrics(l,t,cc.capital)}); curves[method_]=l.Equity/cc.capital
         except Exception as e: errors.append(f'{method_}: {e}')
     comparisons=pd.DataFrame(rows)
     with tabs[2]:
         st.line_chart(pd.DataFrame(curves)); st.dataframe(comparisons,hide_index=True,use_container_width=True)
-        st.caption('Comparison is exploratory, not a method-selection guarantee. Selecting a winner on this holdout requires a fresh test period. Each model starts flat at the holdout boundary.')
+        st.caption('Only the locked model is shown for profitability-aware discovery to avoid selecting a model after seeing the final holdout.' if profit_screen else 'Comparison is exploratory, not a method-selection guarantee. Selecting a winner on this holdout requires a fresh test period. Each model starts flat at the holdout boundary.')
         for error in errors: st.warning(error)
     with tabs[3]:
         for i in range(0,len(d),3):

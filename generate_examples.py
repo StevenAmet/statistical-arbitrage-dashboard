@@ -6,8 +6,9 @@ from pathlib import Path
 from datetime import datetime, timezone
 import math
 import pandas as pd
-from sa_presets_v24 import EXAMPLES, DISCOVERY
-from source_studies import chan_example, CHAN_START, CHAN_END
+from sa_presets_v25 import EXAMPLES, DISCOVERY
+from sa_discovery_v25 import discover,criteria_text
+from source_studies import chan_example, CHAN_START, CHAN_END, chan_replication_check
 from engine import backtest,metrics,benchmark_curves,reference_metrics,walk_forward,cost_stress,scan,ranked_cointegration,history_sensitivity
 from market_data import fetch_prices
 from research_ui import display
@@ -89,22 +90,24 @@ def build():
             except Exception as exc:
                 section += [f'Extended history unavailable: {str(exc)}. Original backtest above remains valid.']
         details.extend(section+[''])
-    section=['## 05 | Quantitative pair discovery','',DISCOVERY.rationale,'',
-             '**Universe:** '+', '.join(DISCOVERY.tickers)+'. Fixed 2015–2024 dates; 60% formation, 40% holdout; Rolling OLS and standard costs.']
+    section=['## 05 | Profitability-aware quantitative discovery','',DISCOVERY.rationale,'',
+             '**Universe:** '+', '.join(DISCOVERY.tickers)+'. Fixed 2015–2024 dates.','',criteria_text()]
     try:
         p,unit=fetch_prices(DISCOVERY.tickers,DISCOVERY.start,DISCOVERY.end)
-        c=DISCOVERY.config(); rank=ranked_cointegration(scan(p,c.train_fraction)); best=rank.iloc[0]
-        pair=[best.X,best.Y]; raw=int((rank['Engle-Granger p-value']<.05).sum()); adj=int((rank['Adjusted p-value (BY)']<.05).sum())
-        l,_,t,d,cut=backtest(p[pair],c); m=metrics(l,t,c.capital)
-        header.append('| '+ ' | '.join(['05 — '+ ' / '.join(pair),c.method,*[fmt(k,m[k]) for k in ['Total return','Annualised return','Sharpe (zero RF)','Max drawdown','Trades']]])+' |')
-        section += ['', f'{len(rank)} pairs tested; {raw} raw p-values below 0.05; {adj} adjusted p-values below 0.05. Top-ranked pair: {" / ".join(pair)}. Holdout starts {cut:%Y-%m-%d}.',
-                    'No adjusted-significant candidate: the selected pair is exploratory.' if adj==0 else 'At least one candidate passes the adjusted 5% threshold in formation; this does not guarantee future performance.',
-                    '', '| Rank | Pair | Raw p-value | BY-adjusted p-value |','|---:|---|---:|---:|']
-        for i,x in rank.head(10).iterrows():
-            section.append(f'| {i+1} | {x.X} / {x.Y} | {x["Engle-Granger p-value"]:.5f} | {x["Adjusted p-value (BY)"]:.5f} |')
-        section += ['', '### Top candidate holdout results','', '| Metric | Value |','|---|---:|']+[f'| {k} | {fmt(k,v)} |' for k,v in m.items()]
-        b=reference_metrics(benchmark_curves(p[pair],cut,c.capital)['50/50 buy & hold'],c.capital)
-        section += ['',f'Net return {m["Total return"]:.2%}, versus {b["Total return"]:.2%} for the frictionless 50/50 reference. Strategy Sharpe {fmt("Sharpe (zero RF)",m["Sharpe (zero RF)"])} versus reference {fmt("Sharpe (zero RF)",b["Sharpe (zero RF)"])}. The pair was ranked by training p-values, not holdout returns. Contemporary universe selection creates survivorship/selection bias.']
+        c=DISCOVERY.config(); rank,pair,form,end=discover(p,c)
+        section += ['',f'{len(rank)} pairs screened; {int(rank.Shortlisted.sum())} validation attempts; {int(rank.Eligible.sum())} pass all hurdles. Formation ends {p.index[form-1]:%Y-%m-%d}; validation ends {p.index[end-1]:%Y-%m-%d}; final test begins {p.index[end]:%Y-%m-%d}.',
+                    '', '| Pair | Formation p | BY p | Validation return | Validation Sharpe | Double-cost return | Status |','|---|---:|---:|---:|---:|---:|---|']
+        for _,x in rank.head(10).iterrows():
+            section.append(f'| {x.X} / {x.Y} | {x["Engle-Granger p-value"]:.5f} | {x["Adjusted p-value (BY)"]:.5f} | {fmt("Total return",x["Validation return"])} | {fmt("Sharpe (zero RF)",x["Validation Sharpe"])} | {fmt("Total return",x["Double-cost return"])} | {x["Screen status"]} |')
+        if pair is None:
+            header.append('| 05 — Discovery | Rolling OLS | No eligible pair | — | — | — | — |')
+            section += ['', 'No candidate qualifies. Rule holds zero-yield cash; no final-period winner is selected.']
+        else:
+            l,_,t,d,cut=backtest(p[list(pair)],c,cut_override=end); m=metrics(l,t,c.capital)
+            header.append('| '+ ' | '.join(['05 — '+ ' / '.join(pair),c.method,*[fmt(k,m[k]) for k in ['Total return','Annualised return','Sharpe (zero RF)','Max drawdown','Trades']]])+' |')
+            section += ['',f'**Locked pair:** {" / ".join(pair)}. Final holdout was not used for ranking.','', '| Final holdout metric | Value |','|---|---:|']+[f'| {k} | {fmt(k,v)} |' for k,v in m.items()]
+            b=reference_metrics(benchmark_curves(p[list(pair)],cut,c.capital)['50/50 buy & hold'],c.capital)
+            section += ['',f'Final net return {m["Total return"]:.2%} vs frictionless equal-weight reference {b["Total return"]:.2%}. '+('The locked candidate lost money or broke even in the final holdout; no substitute selected.' if m['Total return']<=0 else 'Positive historical holdout result, not a promise of future returns.')]
     except Exception as exc:
         header.append('| 05 — Discovery | Rolling OLS | Unavailable | — | — | — | — |')
         section += ['',f'Discovery unavailable: {str(exc)}. No substituted data.']; failures.append('discovery')
@@ -120,7 +123,15 @@ def build():
         source_notes += ['',f'**Calculated original-method comparison using Yahoo adjusted prices:** APR {m["APR"]:.2%}; Sharpe {m["Sharpe"]:.2f}; total return {m["Total return"]:.2%}; {len(frame)} observed sessions. Not an original-data verification: fixed noise variance is sensitive to data vintage and price scale. The app accepts the author’s companion MAT file for a data-vintage match.']
     except Exception as exc:
         source_notes += ['',f'Calculated original-method result unavailable: {exc}.']
-    source_notes += ['', '### Gatev et al. (2006), Figure 1', '', 'Kennecott and Uniroyal, pair 5. Figure caption: August 1963–January 1964; body text: August 1962 start (source inconsistency). Twelve-month formation, six-month trading, 2 historical gap SD entry, crossing exit, one dollar long and short at entry, final liquidation. Published illustration reports five openings and the first opening/closing on trading days 7/36. No verified original CRSP price series is available to this app, so no numerical replication is claimed. The dashboard accepts a licensed historical CSV; KO/PEP above is only a modern adaptation.', '', '[Figure 1 and paper](https://depot.som.yale.edu/icf/papers/fileuploads/2573/original/08-03.pdf#page=44)', '']
+    source_notes += ['', '### Chan data-convention verification', '', 'Published script prints APR 26.2252%, Sharpe 2.361162. No calibration to the target is performed.', '', '| Data convention | APR | Sharpe | Sessions | APR gap (pp) |','|---|---:|---:|---:|---:|']
+    for adjusted in (True,False):
+        try:
+            p,_=fetch_prices(('EWA','EWC'),CHAN_START,CHAN_END,adjusted=adjusted)
+            _,m=chan_example(p); audit=chan_replication_check(p,m)
+            source_notes.append(f'| Yahoo {"adjusted" if adjusted else "unadjusted close"} | {m["APR"]:.2%} | {m["Sharpe"]:.4f} | {audit["sessions"]} | {audit["apr_gap_pp"]:+.3f} |')
+        except Exception as exc:
+            source_notes.append(f'| Yahoo {"adjusted" if adjusted else "unadjusted close"} | Unavailable | — | — | — |')
+    source_notes += ['', 'Exact original-data verification still requires inputData_ETF.mat from the author/publisher. No third-party data vintage is asserted to be original.', '', '### Gatev et al. (2006)', '', 'The inaccessible historical Figure 1 is retired from the main dashboard. The modern KO/PEP example above applies a distance-inspired risk-managed rule to available prices and is not the original paper’s result.', '']
     OUT.write_text('\n'.join(header+['']+details+source_notes+end)+'\n',encoding='utf-8')
     return failures
 

@@ -94,3 +94,17 @@ def gatev_figure(p,trade_start='1963-08-01',trade_end='1964-02-01',delay=0):
             cash-=float(shares@px); side=want
         records.append({'Kennecott normalised':norm.loc[t.index[i],'Kennecott'],'Uniroyal normalised':norm.loc[t.index[i],'Uniroyal'],'Gap':g[i],'Open':int(side!=0),'Cumulative P&L per $1 long':cash+float(shares@px)})
     return pd.DataFrame(records,index=t.index),pd.DataFrame(trades,columns=['Entry','Exit','PnL per $1 long']),sd
+
+
+# Printed companion-script reference, rather than only the rounded book figures.
+CHAN_REFERENCE_APR=.262252
+CHAN_REFERENCE_SHARPE=2.361162
+
+def chan_replication_check(p,m):
+    import hashlib
+    q=validated_prices(p,('EWA','EWC'),CHAN_START,CHAN_END)
+    digest=hashlib.sha256(q.to_csv(float_format='%.10f',date_format='%Y-%m-%d').encode()).hexdigest()
+    complete=(q.index[0]==pd.Timestamp(CHAN_START) and q.index[-1]==pd.Timestamp('2012-04-09') and len(q)==1500)
+    return {'sessions':len(q),'complete_window':complete,'sha256':digest,
+            'apr_gap_pp':100*(m['APR']-CHAN_REFERENCE_APR),'sharpe_gap':m['Sharpe']-CHAN_REFERENCE_SHARPE,
+            'matches_printed_reference':bool(complete and abs(m['APR']-CHAN_REFERENCE_APR)<=.0000006 and abs(m['Sharpe']-CHAN_REFERENCE_SHARPE)<=.0000006)}
