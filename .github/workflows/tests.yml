@@ -11,5 +11,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pytest
-      - run: python -m compileall -q app.py engine.py
+      - run: python -m compileall -q app.py engine.py market_data.py research_ui.py
       - run: python -m pytest -q

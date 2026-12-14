@@ -6,6 +6,12 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** Pending first Streamlit Community Cloud deployment. Add the confirmed URL here after deployment.
 
+## Version 2.1 — security search and scanner reliability
+
+- Search by ticker or company name using a built-in catalogue of commonly traded equities, ETFs and other instruments. The optional Yahoo lookup adds global listings on demand; exact ticker entry is also supported.
+- Two-security scans automatically backtest the only candidate. Visible data and backtest status, actionable provider errors, and explicit zero-trade results replace ambiguous empty screens.
+- Automated UI tests use an absolute entrypoint path and mocked market data to cover Yahoo Finance scanner selection without relying on external access.
+
 ## Features
 
 - Dynamic two-ticker research using Yahoo Finance adjusted daily closes, a common-currency CSV, or explicitly synthetic demo prices.

@@ -3,30 +3,69 @@ from dataclasses import asdict
 import numpy as np
 import pandas as pd
 import streamlit as st
-import yfinance as yf
+from market_data import CATALOG, label, normalize_symbols, search_quotes, fetch_prices
 from engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress
 from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
 st.markdown(STYLE,unsafe_allow_html=True)
-st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.0</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
-with st.expander('Research origins & academic references',expanded=True):
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.1</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+with st.expander('Research origins & academic references',expanded=False):
     st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
     st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
 st.info('Research only. Simulated long/short strategies, not live trading or investment recommendations. Synthetic demo data is explicitly labelled.')
 
+@st.cache_data(ttl=1800,show_spinner=False)
+def download(tickers,start,end):
+    return fetch_prices(tickers,start,end)
+
 @st.cache_data(ttl=3600,show_spinner=False)
-def download(tickers, start, end):
-    frames=[]; currencies=[]
-    for t in tickers:
-        obj=yf.Ticker(t); h=obj.history(start=start,end=end,auto_adjust=True,raise_errors=True)
-        if h.empty: raise ValueError(f'No price history for {t}.')
-        cur=obj.history_metadata.get('currency')
-        if not cur: raise ValueError(f'Could not verify currency for {t}. Use a same-currency CSV instead.')
-        currencies.append(cur)
-        s=h.Close.rename(t); s.index=pd.DatetimeIndex(s.index).tz_localize(None).normalize(); frames.append(s)
-    if len(set(currencies))!=1: raise ValueError(f'Mixed quote currencies {currencies}. Convert to a common currency before uploading CSV.')
-    return pd.concat(frames,axis=1).sort_index().dropna(),currencies[0]
+def lookup(query):
+    return search_quotes(query)
+
+def symbol_picker(mode):
+    st.markdown('#### Securities')
+    st.caption('Type a company name or ticker in the dropdown and select the matching listing.')
+    directory={**CATALOG,**st.session_state.get('extra_symbols',{})}
+    key='symbols_scanner' if mode=='Pair Scanner' else 'symbols_lab'
+    defaults=['META','NVDA'] if mode=='Pair Scanner' else ['EWA','EWC']
+    # Preserve selection when lookup results change.
+    existing=st.session_state.get(key,defaults)
+    for symbol in existing:
+        directory.setdefault(symbol,symbol)
+    with st.expander('Find more listings / enter exact ticker'):
+        query=st.text_input('Search Yahoo by company or ticker',key='lookup_query',placeholder='e.g. Nintendo, LVMH')
+        if st.button('Find listings',key='find_listings'):
+            if not query.strip():
+                st.warning('Enter a company name or ticker.')
+            else:
+                try:
+                    with st.spinner('Searching Yahoo Finance...'): found=lookup(query.strip())
+                    if found:
+                        st.session_state['extra_symbols']={**st.session_state.get('extra_symbols',{}),**found}
+                        directory.update(found)
+                        st.success(f'{len(found)} matching listings added to the selector below.')
+                    else: st.info('No matches. Try a more specific company name or exact ticker.')
+                except Exception as exc: st.warning(str(exc))
+        exact=st.text_input('Exact ticker not listed (optional)',key='exact_symbols',placeholder='e.g. 7203.T, VUSA.L')
+        if st.button('Add exact ticker to list',key='add_exact'):
+            try:
+                new=normalize_symbols(exact.split(','))
+                if not new: raise ValueError('Enter an exact ticker.')
+                additions={s:directory.get(s,'Custom symbol') for s in new}
+                st.session_state['extra_symbols']={**st.session_state.get('extra_symbols',{}),**additions}
+                directory.update(additions)
+                st.success('Added to the selector below. Select the required listing.')
+            except ValueError as exc: st.warning(str(exc))
+    # Options are stable symbols; displayed labels contain ticker and company name.
+    selected=st.multiselect('Ticker or company name',sorted(directory),default=defaults if key not in st.session_state else None,
+                            format_func=lambda s:label(s,directory),key=key,
+                            max_selections=20 if mode=='Pair Scanner' else 2,
+                            placeholder='Type Apple, AP, NVIDIA, NVDA…',
+                            help='Select two instruments for Pairs Trading Lab or 2–20 for Pair Scanner. Type to filter the built-in list; use Find more listings for additional markets.')
+    if mode=='Pair Scanner':
+        n=len(selected); st.caption(f'{n} securities selected · {n*(n-1)//2} candidate pairs')
+    return selected
 
 
 def report(pair, c, m, d, cut):
@@ -60,12 +99,11 @@ def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, s
 
 with st.sidebar:
     st.header('Research settings')
-    mode=st.radio('Mode',['Pairs Trading Lab','Pair Scanner'])
-    source=st.radio('Data source',['Synthetic demo','Yahoo Finance','CSV upload'])
+    mode=st.radio('Mode',['Pairs Trading Lab','Pair Scanner'],key='research_mode')
+    source=st.radio('Data source',['Synthetic demo','Yahoo Finance','CSV upload'],key='data_source')
     upload=None; tickers=[]; confirmed=True
     if source=='Yahoo Finance':
-        tickers=st.text_input('Tickers (comma separated)', 'EWA,EWC' if mode=='Pairs Trading Lab' else 'EWA,EWC,EWU,EWG,EWQ').upper().split(',')
-        tickers=list(dict.fromkeys(t.strip() for t in tickers if t.strip()))
+        tickers=symbol_picker(mode)
         start=st.date_input('Start date',pd.Timestamp.today().date()-pd.Timedelta(days=365*5)); end=st.date_input('End date (exclusive)',pd.Timestamp.today().date())
     elif source=='CSV upload':
         upload=st.file_uploader('CSV: Date column plus one column per ticker',type=['csv']); confirmed=st.checkbox('Prices share the same currency and are split/dividend adjusted'); unit=st.text_input('Capital currency / unit','EUR')
@@ -76,9 +114,11 @@ with st.sidebar:
     gross=st.slider('Gross exposure multiple',.25,2.,1.,.25); fees=st.number_input('Trading cost (bps per leg notional)',0.,100.,5.); borrow=st.number_input('Annual short borrow cost (%)',0.,100.,2.)
     train=st.slider('Training fraction',.4,.8,.6,.05); max_hold=st.slider('Maximum holding sessions',5,120,40)
     compare=st.checkbox('Compare all six models on same holdout',True)
-    run=st.button('Run research',type='primary')
+    run=st.button('Run research',type='primary',key='run_research',use_container_width=True)
 
 if run:
+    st.session_state.pop('research',None)
+    st.session_state.pop('research_error',None)
     try:
         c=Config(method,window,entry,exit_,stop,delta,capital,gross,fees,borrow,train,max_hold)
         if source=='Synthetic demo':
@@ -89,32 +129,57 @@ if run:
             if not confirmed or upload is None: raise ValueError('Upload a CSV and confirm common currency and adjusted prices.')
             p=pd.read_csv(upload,parse_dates=['Date']).set_index('Date').apply(pd.to_numeric,errors='coerce').dropna().sort_index(); p=p.loc[~p.index.duplicated(keep='last')]
         else:
-            if not 2<=len(tickers)<=20: raise ValueError('Enter 2–20 unique tickers.')
+            if mode=='Pairs Trading Lab' and len(tickers)!=2: raise ValueError('Select exactly two securities in the ticker dropdown.')
+            if not 2<=len(tickers)<=20: raise ValueError('Select 2–20 securities in the ticker dropdown.')
             if start>=end: raise ValueError('End date must be after start date.')
-            with st.spinner('Retrieving adjusted daily prices...'): p,unit=download(tuple(tickers),str(start),str(end))
+            with st.spinner(f'Retrieving adjusted daily prices for {", ".join(tickers)} from Yahoo Finance...'):
+                p,unit=download(tuple(tickers),str(start),str(end))
         if not 2<=p.shape[1]<=20: raise ValueError('Provide 2–20 series.')
-        if len(p)<100: raise ValueError('Fewer than 100 common valid daily observations.')
+        if len(p)<100: raise ValueError(f'Only {len(p)} common valid daily observations. Choose a longer date range (at least 100 sessions).')
+        training=int(len(p)*c.train_fraction)
+        if training<c.window+20 or len(p)-training<30: raise ValueError(f'{len(p)} common sessions leave too little training or test data for the chosen lookback. Extend the date range or reduce the lookback.')
+        if mode=='Pair Scanner' and training<80: raise ValueError('Pair Scanner requires at least 80 common training dates. Extend the date range or increase the training fraction.')
         if mode=='Pairs Trading Lab' and p.shape[1]!=2: raise ValueError('Pairs Lab requires exactly two tickers or CSV columns.')
         st.session_state['research']=(p,c,unit,source,mode,compare)
     except Exception as e:
-        st.session_state.pop('research',None); st.error(str(e))
+        st.session_state['research_error']=str(e)
 
+if 'research_error' in st.session_state:
+    st.error('Research could not run: '+st.session_state['research_error'])
+    st.caption('No synthetic or substitute prices have been used. Correct the settings or retry, then press Run research again.')
+    st.stop()
 if 'research' not in st.session_state:
     st.markdown('### Start with the synthetic demo\nRun research from the sidebar, or enter two real tickers. The demo is deliberately generated with a mean-reverting relationship and is not evidence of live performance.')
     st.stop()
-p,c,unit,source,mode,compare=st.session_state['research']; st.caption(f'Active run: {source} | {unit} | {c.method} | {p.index.min():%Y-%m-%d} to {p.index.max():%Y-%m-%d} | {len(p):,} common sessions. Change settings and click Run research to refresh.')
+p,c,unit,source,mode,compare=st.session_state['research']
+st.success(f'Data ready: {", ".join(p.columns)} · {len(p):,} common sessions · {unit}')
+st.caption(f'Active run: {source} | {mode} | {c.method} | {p.index.min():%Y-%m-%d} to {p.index.max():%Y-%m-%d}. Change settings and click Run research to refresh.')
 try:
     if mode=='Pair Scanner':
         st.subheader('Training-only pair discovery')
-        ranking=scan(p,c.train_fraction)
+        with st.spinner('Calculating training-only pair statistics...'):
+            ranking=scan(p,c.train_fraction)
         rank_by=st.selectbox('Rank pairs by',['Engle-Granger p-value','Normalised price distance (MSE)'],help='Cointegration tests a long-run relationship. Gatev-inspired distance ranks by smallest historical normalised price gap. Both use formation data only.')
         if rank_by in ranking: ranking=ranking.sort_values(rank_by,na_position='last').reset_index(drop=True)
         st.dataframe(ranking,use_container_width=True,hide_index=True)
         st.download_button('Download scanner results',ranking.to_csv(index=False),'pair_scan.csv','text/csv')
         st.caption('Ranked using training data only; BY correction adjusts cointegration p-values for dependent multiple tests. No holdout returns enter the ranking. Repeatedly examining holdout pairs may introduce selection bias.')
-        choices=list(zip(ranking.X,ranking.Y)); pair=st.selectbox('Choose pair for holdout evaluation',choices,format_func=lambda x:f'{x[0]} / {x[1]}'); p=p[list(pair)]
-    ledger,sig,trades,d,cut=backtest(p,c); m=metrics(ledger,trades,c.capital); pair=' / '.join(p.columns)
+        choices=list(zip(ranking.X,ranking.Y))
+        if not choices: raise ValueError('No candidate pairs could be evaluated.')
+        if len(choices)==1:
+            pair=choices[0]; st.info(f'One candidate pair: {pair[0]} / {pair[1]}. Running its holdout backtest automatically.')
+        else:
+            pair=st.selectbox('Choose pair for holdout evaluation',choices,format_func=lambda x:f'{x[0]} / {x[1]}',key='scanner_pair')
+        p=p[list(pair)]
+    with st.spinner(f'Running {c.method} backtest for {" / ".join(p.columns)}...'):
+        ledger,sig,trades,d,cut=backtest(p,c)
+        m=metrics(ledger,trades,c.capital)
+    pair=' / '.join(p.columns)
     st.subheader(pair+' — holdout results')
+    if np.isfinite(d['Engle-Granger p-value']) and d['Engle-Granger p-value']>=.05:
+        st.warning('Training data does not reject the no-cointegration null at 5%. The backtest still runs; the pair may not have a stable mean-reverting relationship.')
+    if not len(trades):
+        st.info('Backtest completed with zero closed trades. The model found no qualifying executed entries under these settings. Flat equity and undefined risk ratios are valid results, not a missing simulation.')
     refs=benchmark_curves(p,cut,c.capital)
     ref_stats={name:reference_metrics(refs[name],c.capital) for name in refs}
     ref_keys=['Total return','Annualised return','Annualised volatility','Sharpe (zero RF)','Max drawdown']
@@ -191,4 +256,5 @@ try:
         st.dataframe(trades,hide_index=True,use_container_width=True); st.dataframe(ledger,use_container_width=True)
         st.download_button('Download Excel research report',excel_bytes(p,c,ledger,sig,trades,m,d,narrative,comparisons,unit,source,ref_table,stress,folds),'pairs_research.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 except Exception as e:
-    st.error(f'Research failed: {e}')
+    st.error(f'Analysis could not complete for {" / ".join(p.columns)}: {e}')
+    st.caption('Market data was retrieved. Try a longer date range, a different model or a different pair. Scanner results, if available, are shown above.')
