@@ -13,7 +13,7 @@ def test_startup_with_stale_legacy_modules(monkeypatch):
     at=AppTest.from_file(str(APP),default_timeout=120).run()
     assert not at.exception
     assert not at.error,[e.value for e in at.error]
-    assert any('V2.7' in m.value for m in at.markdown)
+    assert any('V2.8' in m.value for m in at.markdown)
     assert at.button(key='example_discovery') is not None
 
 def test_release_imports():

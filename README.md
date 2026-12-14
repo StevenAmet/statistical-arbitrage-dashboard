@@ -6,6 +6,10 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 
 **Live dashboard:** https://statistical-arbitrage-dashboard-sa.streamlit.app/
 
+## Version 2.8 — simpler systematic research
+
+[Example 06: simple strategy results](examples/SIMPLE.md). Six economically related fixed pairs (KO/PEP, V/MA, XOM/CVX, JPM/BAC, EWA/EWC, SPY/QQQ), one 60-session log-ratio mean-reversion rule and no parameter optimisation. Reuse exactly the same quarterly execution during validation and testing; allocate up to three equal capital sleeves only to pairs with positive combined validation and double-cost returns, two profitable quarters and four closed trades. Unused capital stays in cash. A separate SPY 200-day moving-average long/cash strategy and passive SPY reference show the difference between directional and market-relative trading. The old adaptive optimiser is preserved in the Advanced section with its negative results. No attempt is made to tune results to a positive target. The dates have been inspected before and are not pristine out-of-sample evidence.
+
 ## Version 2.7 — Adaptive Statistical Arbitrage & Portfolio Optimisation
 
 **[Example 06: adaptive portfolio results and financial interpretation](examples/ADAPTIVE.md)**

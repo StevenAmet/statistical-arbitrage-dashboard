@@ -14,5 +14,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pytest
-      - run: python -m compileall -q app.py sa_release_26 sa_adaptive_27 generate_examples.py generate_adaptive.py
+      - run: python -m compileall -q app.py sa_release_26 sa_adaptive_27 sa_simple_28 generate_examples.py generate_adaptive.py generate_simple.py
       - run: python -m pytest -q
