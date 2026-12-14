@@ -9,12 +9,18 @@ An independent Python/Streamlit research project inspired by Ernest P. Chan's *A
 ## Features
 
 - Dynamic two-ticker research using Yahoo Finance adjusted daily closes, a common-currency CSV, or explicitly synthetic demo prices.
-- Five models: Kalman Filter, Rolling OLS, Fixed OLS, Bollinger ratio and Ornstein–Uhlenbeck spread (discrete AR(1) implementation).
+- Six models: Kalman Filter, Rolling OLS, Fixed OLS, Bollinger ratio, Ornstein–Uhlenbeck spread (discrete AR(1) implementation), and Gatev-inspired distance pairs.
+- Institutional dark theme, interactive metric help and contextual interpretation, same-window reference portfolios, cost stress tests and three expanding-window walk-forward folds.
 - Training-only Engle–Granger cointegration, return correlation, descriptive residual ADF and half-life diagnostics.
 - Pair scanner (up to 20 tickers), with conservative Benjamini–Yekutieli multiple-testing adjustment.
 - Chronological training/holdout split; causal estimation and next-common-close execution; daily notional rebalancing, transaction fees and short borrowing costs.
 - Returns, drawdown, Sharpe, Sortino, trade ledger, dynamic hedge beta and comparison charts.
 - Deterministic research reporting (no LLM/API key), Excel export and automated engine tests.
+
+## Research origins
+
+- Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale](https://www.wiley.com/en-ie/algorithmic-trading-winning-strategies-and-their-rationale-p-9781118460146), Wiley.
+- Gatev, E., Goetzmann, W. N., & Rouwenhorst, K. G. (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule](https://doi.org/10.1093/rfs/hhj020), Review of Financial Studies, 19(3), 797–827. The distance model normalises prices to their first formation close, freezes the formation gap standard deviation, and trades equal-dollar legs using configurable divergence/convergence rules. It is an adaptation, not a replication of the paper's portfolio returns.
 
 ## Run locally
 
@@ -38,7 +44,7 @@ Subsequent pushes to the deployed branch automatically update the Streamlit app.
 
 ## Methodology and limitations
 
-The hedge model uses log prices, so beta is an approximate relative dollar hedge, not a share ratio. Kalman innovations are standardised by prediction variance. Rolling/OU models use prior observations; fixed OLS fits training data only. The holdout begins flat and signals execute at the following common close, with final liquidation. Positions are rebalanced daily. Costs include fees on each leg's turnover and constant daily short borrow; cash earns no interest. No margin calls, borrow availability constraints, market impact, FX conversion, or live execution. Common dates are used without filling missing prices; different exchange closing times can cause timing mismatch. Same quote currency only; GBp and GBP are treated as different units unless converted before CSV upload. Annualisation assumes 252 common sessions per year. The scanner ranks training results only; repeated holdout inspection creates selection bias. The fixed chronological holdout is not a full repeated walk-forward or nested optimisation. Synthetic data is not market evidence.
+The hedge model uses log prices, so beta is an approximate relative dollar hedge, not a share ratio. Kalman innovations are standardised by prediction variance. Rolling/OU models use prior observations; fixed OLS fits training data only. The holdout begins flat and signals execute at the following common close, with final liquidation. Positions are rebalanced daily. Costs include fees on each leg's turnover and constant daily short borrow; cash earns no interest. No margin calls, borrow availability constraints, market impact, FX conversion, or live execution. Common dates are used without filling missing prices; different exchange closing times can cause timing mismatch. Same quote currency only; GBp and GBP are treated as different units unless converted before CSV upload. Annualisation assumes 252 common sessions per year. The scanner ranks training results only; repeated holdout inspection creates selection bias. An additional expanding-window walk-forward check uses three disjoint evaluation folds with fixed parameters and compulsory fold-end liquidation. It is not nested optimisation. Synthetic data is not market evidence.
 
 ## Project structure
 

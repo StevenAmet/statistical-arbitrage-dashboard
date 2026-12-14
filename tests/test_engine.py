@@ -35,3 +35,31 @@ def test_scanner_training_only():
     a=scan(p); p.iloc[900:,2]*=2; b=scan(p)
     pd.testing.assert_frame_equal(a,b); assert len(a)==3
     assert (a['Adjusted p-value (BY)']>=a['Engle-Granger p-value']).all()
+
+
+def test_distance_equal_dollar_and_frozen_formation():
+    p=demo(); c=Config(method='Distance pairs (Gatev)')
+    l,s,_,_,cut=backtest(p,c)
+    live=s.loc[cut:]
+    assert (live.beta==1).all()
+    assert np.allclose(live.target_x,-live.target_y)
+    gap=p.iloc[:,1]/p.iloc[0,1]-p.iloc[:,0]/p.iloc[0,0]
+    np.testing.assert_allclose(live.z,gap.loc[cut:]/gap.iloc[:720].std(ddof=1),rtol=1e-9,atol=1e-9)
+
+
+def test_walk_forward_blocks_and_benchmarks():
+    from engine import walk_forward, benchmark_curves, reference_metrics
+    p=demo(); c=Config(); folds,wf=walk_forward(p,c)
+    assert len(folds)==3 and len(wf)==480 and wf.index.is_unique
+    assert (folds['Training end']<folds['Test start']).all()
+    assert np.isclose(np.prod(1+folds['Total return'])*c.capital,wf.iloc[-1])
+    refs=benchmark_curves(p,wf.index[0],c.capital)
+    assert np.allclose(refs.iloc[0],c.capital)
+    assert reference_metrics(refs['Cash (zero yield)'],c.capital)['Total return']==0
+
+
+def test_cost_stress_monotonic():
+    from engine import cost_stress
+    results=cost_stress(demo(),Config())
+    assert len(results)==4
+    assert np.all(np.diff(results['Total return'])<=1e-10)

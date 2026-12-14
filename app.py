@@ -4,11 +4,15 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import yfinance as yf
-from engine import Config, METHODS, backtest, metrics, scan, demo
+from engine import Config, METHODS, backtest, metrics, scan, demo, benchmark_curves, reference_metrics, walk_forward, cost_stress
+from research_ui import HELP, PCT, display, interpretation, BOOK, PAPER, STYLE
 
 st.set_page_config(page_title='Statistical Arbitrage & Algorithmic Trading',layout='wide')
-st.title('Statistical Arbitrage & Algorithmic Trading')
-st.caption('Dynamic pairs research | Causal daily backtesting | Created by Steven Amet')
+st.markdown(STYLE,unsafe_allow_html=True)
+st.markdown('<div class="quant-header"><div class="quant-kicker">QUANTITATIVE RESEARCH / SYSTEMATIC STRATEGIES / V2.0</div><div class="quant-title">Statistical Arbitrage &amp; Algorithmic Trading</div><div class="quant-sub">Relative value · Portfolio analytics · Execution simulation · Steven Amet</div></div>',unsafe_allow_html=True)
+with st.expander('Research origins & academic references',expanded=True):
+    st.markdown(f'**Original inspiration:** Ernest P. Chan (2013), [Algorithmic Trading: Winning Strategies and Their Rationale]({BOOK}), Wiley. The book discusses mean reversion, statistical arbitrage and dynamic regression using a Kalman filter. This dashboard is an independent log-price implementation, not a reproduction of the book’s MATLAB backtest.')
+    st.markdown(f'**New strategy:** Evan Gatev, William N. Goetzmann and K. Geert Rouwenhorst (2006), [Pairs Trading: Performance of a Relative-Value Arbitrage Rule]({PAPER}), Review of Financial Studies 19(3), 797–827. The distance approach matches historical normalised price paths. Our adaptation uses the selected formation period, a frozen gap standard deviation, equal-dollar legs, configurable thresholds and explicit costs; it does not replicate the paper’s portfolio construction or reported returns.')
 st.info('Research only. Simulated long/short strategies, not live trading or investment recommendations. Synthetic demo data is explicitly labelled.')
 
 @st.cache_data(ttl=3600,show_spinner=False)
@@ -35,14 +39,14 @@ def report(pair, c, m, d, cut):
             'A positive return is not proof of robustness. Test a new untouched time period and higher friction before drawing conclusions. Repeated holdout tuning invalidates its status as unseen data.')
 
 
-def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, source):
+def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, source, ref_table, stress, folds):
     buf=io.BytesIO()
     with pd.ExcelWriter(buf,engine='xlsxwriter',engine_kwargs={'options':{'strings_to_formulas':False,'strings_to_urls':False}}) as w:
         sheets={'Research summary':pd.DataFrame({'Research notes':[narrative],'Capital unit':[unit],'Data source':[source]}),
                 'Settings':pd.DataFrame(asdict(c).items(),columns=['Parameter','Value']),
                 'Performance':pd.DataFrame(m.items(),columns=['Metric','Value']),
                 'Training diagnostics':pd.DataFrame(d.items(),columns=['Metric','Value']),
-                'Model comparison':comparisons,'Daily ledger':ledger.reset_index(),'Signals':sig.reset_index(),'Prices':p.reset_index(),'Trades':trades}
+                'Model comparison':comparisons,'Benchmarks':ref_table,'Cost stress':stress,'Walk forward':folds,'Metric guide':pd.DataFrame(HELP.items(),columns=['Metric','Interpretation']),'Daily ledger':ledger.reset_index(),'Signals':sig.reset_index(),'Prices':p.reset_index(),'Trades':trades}
         for name,df in sheets.items():
             df.to_excel(w,sheet_name=name,index=False); ws=w.sheets[name]; ws.freeze_panes(1,0); ws.autofilter(0,0,len(df),len(df.columns)-1)
             ws.set_column(0,len(df.columns)-1,23)
@@ -51,7 +55,7 @@ def excel_bytes(p, c, ledger, sig, trades, m, d, narrative, comparisons, unit, s
             if name=='Performance':
                 ws.set_column(0,0,31); pct=w.book.add_format({'num_format':'0.00%'}); num=w.book.add_format({'num_format':'0.00'})
                 for i,(k,v) in enumerate(m.items(),1):
-                    if np.isfinite(v): ws.write_number(i,1,v,pct if k in ['Total return','Annualised return','Annualised volatility','Max drawdown','Win rate'] else num)
+                    if np.isfinite(v): ws.write_number(i,1,v,pct if k in PCT else num)
     return buf.getvalue()
 
 with st.sidebar:
@@ -65,13 +69,13 @@ with st.sidebar:
         start=st.date_input('Start date',pd.Timestamp.today().date()-pd.Timedelta(days=365*5)); end=st.date_input('End date (exclusive)',pd.Timestamp.today().date())
     elif source=='CSV upload':
         upload=st.file_uploader('CSV: Date column plus one column per ticker',type=['csv']); confirmed=st.checkbox('Prices share the same currency and are split/dividend adjusted'); unit=st.text_input('Capital currency / unit','EUR')
-    method=st.selectbox('Model',METHODS); window=st.slider('Calibration / rolling window',20,180,60,10)
+    method=st.selectbox('Model',METHODS,help='Kalman: dynamic regression. OLS: fixed or rolling regression. Bollinger: log ratio. OU: AR(1) mean reversion. Gatev: normalised price distance with equal-dollar legs.'); window=st.slider('Calibration / rolling window',20,180,60,10,help='Initial Kalman and rolling lookback. Fixed OLS and distance formation use the full training sample.')
     entry=st.slider('Entry |Z|',.5,4.,2.,.25); exit_=st.slider('Exit |Z|',0.,1.5,.25,.25); stop=st.slider('Stop |Z|',2.5,8.,4.,.25)
     delta=st.select_slider('Kalman adaptation (delta)',options=[.00001,.0001,.001,.01,.05],value=.0001)
     capital=st.number_input('Starting capital (quote currency units)',1000.,100000000.,100000.,1000.)
     gross=st.slider('Gross exposure multiple',.25,2.,1.,.25); fees=st.number_input('Trading cost (bps per leg notional)',0.,100.,5.); borrow=st.number_input('Annual short borrow cost (%)',0.,100.,2.)
     train=st.slider('Training fraction',.4,.8,.6,.05); max_hold=st.slider('Maximum holding sessions',5,120,40)
-    compare=st.checkbox('Compare all five models on same holdout',True)
+    compare=st.checkbox('Compare all six models on same holdout',True)
     run=st.button('Run research',type='primary')
 
 if run:
@@ -102,26 +106,39 @@ p,c,unit,source,mode,compare=st.session_state['research']; st.caption(f'Active r
 try:
     if mode=='Pair Scanner':
         st.subheader('Training-only pair discovery')
-        ranking=scan(p,c.train_fraction); st.dataframe(ranking,use_container_width=True,hide_index=True)
+        ranking=scan(p,c.train_fraction)
+        rank_by=st.selectbox('Rank pairs by',['Engle-Granger p-value','Normalised price distance (MSE)'],help='Cointegration tests a long-run relationship. Gatev-inspired distance ranks by smallest historical normalised price gap. Both use formation data only.')
+        if rank_by in ranking: ranking=ranking.sort_values(rank_by,na_position='last').reset_index(drop=True)
+        st.dataframe(ranking,use_container_width=True,hide_index=True)
         st.download_button('Download scanner results',ranking.to_csv(index=False),'pair_scan.csv','text/csv')
-        st.caption('Sorted by training Engle–Granger p-value; BY correction controls false discovery under dependent tests. No holdout returns enter the ranking. Repeatedly examining holdout pairs may introduce selection bias.')
+        st.caption('Ranked using training data only; BY correction adjusts cointegration p-values for dependent multiple tests. No holdout returns enter the ranking. Repeatedly examining holdout pairs may introduce selection bias.')
         choices=list(zip(ranking.X,ranking.Y)); pair=st.selectbox('Choose pair for holdout evaluation',choices,format_func=lambda x:f'{x[0]} / {x[1]}'); p=p[list(pair)]
     ledger,sig,trades,d,cut=backtest(p,c); m=metrics(ledger,trades,c.capital); pair=' / '.join(p.columns)
     st.subheader(pair+' — holdout results')
-    tabs=st.tabs(['Executive summary','Signals & hedge ratio','Model comparison','Diagnostics & learning','Trade ledger / export'])
-    narrative=report(pair,c,m,d,cut)
+    refs=benchmark_curves(p,cut,c.capital)
+    ref_stats={name:reference_metrics(refs[name],c.capital) for name in refs}
+    ref_keys=['Total return','Annualised return','Annualised volatility','Sharpe (zero RF)','Max drawdown']
+    ref_table=pd.DataFrame([{'Portfolio':'Strategy',**{k:m[k] for k in ref_keys}},*({'Portfolio':name,**v} for name,v in ref_stats.items())])
+    tabs=st.tabs(['Executive summary','Signals & hedge ratio','Model comparison','Diagnostics & learning','Trade ledger / export','Robustness & benchmarks'])
+    narrative=report(pair,c,m,d,cut)+' '+interpretation(m,ref_stats['50/50 buy & hold'])
     with tabs[0]:
         for cols,keys in [(st.columns(4),['Total return','Annualised return','Sharpe (zero RF)','Max drawdown']),(st.columns(4),['Annualised volatility','Sortino (zero target)','Trades','Win rate'])]:
             for col,k in zip(cols,keys):
-                v=m[k]; col.metric(k, ('N/A' if not np.isfinite(v) else f'{v:.2%}' if k in ['Total return','Annualised return','Max drawdown','Annualised volatility','Win rate'] else f'{v:.2f}' if k!='Trades' else str(v)))
+                v=m[k]; col.metric(k,display(k,v),help=HELP[k])
+        for col,k in zip(st.columns(4),['Calmar ratio','Profit factor','Average trade P&L','Time invested']):
+            col.metric(k,display(k,m[k]),help=HELP[k])
+        for col,k in zip(st.columns(3),['Annualised turnover','Trading costs','Borrow costs']):
+            col.metric(k,display(k,m[k]),help=HELP[k])
         st.markdown('#### Research interpretation (deterministic agent)'); st.write(narrative)
-        benchmark=p.loc[cut:]/p.loc[cut]; equity=pd.concat([(ledger.Equity/c.capital).rename('Strategy'),benchmark],axis=1); st.line_chart(equity)
-        st.caption('Growth of one unit of capital. Individual assets are unhedged buy-and-hold references, not risk-matched benchmarks.')
+        equity=pd.concat([ledger.Equity.rename('Strategy'),refs],axis=1)/c.capital
+        st.markdown('#### Growth of capital | matched evaluation window')
+        st.line_chart(equity)
+        st.caption('Buy-and-hold assets, equal-weight buy-and-hold and zero-yield cash are frictionless references, not risk-matched benchmarks. X/Y follow the selected ticker order.')
         st.markdown('#### Drawdown'); st.line_chart((ledger.Equity/np.maximum.accumulate(np.r_[c.capital,ledger.Equity.to_numpy()])[1:]-1).rename('Drawdown'))
     with tabs[1]:
         st.line_chart(p/p.iloc[0]); st.markdown('#### Standardised signal and thresholds'); scores=sig.loc[cut:,'z'].rename('Signal').to_frame(); scores['Short entry']=c.entry; scores['Long entry']=-c.entry; scores['Mean']=0.; st.line_chart(scores)
         st.markdown('#### Dynamic hedge beta'); st.line_chart(sig.beta); st.markdown('#### Executed portfolio weights'); st.line_chart(ledger[['Weight X','Weight Y']]); st.dataframe(sig.loc[cut:].query("event != ''")[['z','beta','event']],use_container_width=True)
-        st.caption('Positive signal means Y is expensive relative to X; short spread means short Y, long X. Model beta is a log-price elasticity used for approximate dollar hedging, not a share ratio. Orders use the previous common session’s signal and execute at the next close.')
+        st.caption('Positive signal means Y is expensive relative to X; short spread means short Y, long X. Regression beta is a log-price elasticity used for approximate dollar hedging, not a share ratio. Gatev uses equal-dollar weights and normalised price distance, not regression beta. Orders use the previous common session’s signal and execute at the next close.')
     rows=[]; curves={}; errors=[]
     for method_ in (METHODS if compare else (c.method,)):
         try:
@@ -133,7 +150,11 @@ try:
         st.caption('Comparison is exploratory, not a method-selection guarantee. Selecting a winner on this holdout requires a fresh test period. Each model starts flat at the holdout boundary.')
         for error in errors: st.warning(error)
     with tabs[3]:
-        st.dataframe(pd.DataFrame(d.items(),columns=['Training diagnostic','Value']),hide_index=True)
+        for i in range(0,len(d),3):
+            for col,(k,v) in zip(st.columns(3),list(d.items())[i:i+3]):
+                col.metric(k,display(k,v),help=HELP.get(k))
+        with st.expander('Full metric dictionary and practical interpretation'):
+            st.dataframe(pd.DataFrame(HELP.items(),columns=['Metric','Meaning and interpretation']),hide_index=True,use_container_width=True)
         st.markdown('''**Cointegration:** Tests whether a fitted log-price combination is stationary; a low Engle–Granger p-value rejects the no-cointegration null under assumptions. Correlation alone is not sufficient. The ordinary residual ADF p-value is descriptive and is not a valid replacement for Engle–Granger critical values.
 
 **Half-life:** Estimated sessions for an AR(1) deviation to halve; only defined here for a positive stationary coefficient less than one.
@@ -145,8 +166,29 @@ try:
 **Annualised return:** Compounded equity growth scaled to 252 sessions per year. Sharpe is annualised mean daily excess return over a zero risk-free rate divided by volatility. Sortino uses downside deviations from zero. Maximum drawdown is the worst decline from a prior equity peak. Win rate counts profitable closed round trips after costs.
 
 **Assumptions:** Common-date adjusted daily closes; one common-session execution delay; daily target rebalancing; no interest on cash, dividends represented via adjusted prices, constant borrow cost, no margin calls, market impact or borrow availability. Same quote currency only. Cross-market close timing, corporate actions, data errors and changing borrow terms can affect real results. No true intraday execution or automatic order placement.''')
+    with tabs[5]:
+        st.subheader('Benchmark comparison | net strategy versus frictionless references')
+        st.dataframe(ref_table.style.format({k:'{:.2%}' if k in PCT else '{:.2f}' for k in ref_keys},na_rep='N/A'),hide_index=True,use_container_width=True)
+        st.caption('All references use the same common closing dates and zero risk-free convention. 50/50 is initial equal-weight buy-and-hold, not daily rebalancing.')
+        st.subheader('Execution cost sensitivity')
+        try:
+            stress=cost_stress(p,c)
+            st.dataframe(stress[['Cost multiple','Fee bps','Borrow %','Total return','Sharpe (zero RF)','Max drawdown','Trading costs','Borrow costs']].style.format({'Total return':'{:.2%}','Max drawdown':'{:.2%}','Sharpe (zero RF)':'{:.2f}','Trading costs':'{:,.2f}','Borrow costs':'{:,.2f}'},na_rep='N/A'),hide_index=True,use_container_width=True)
+            st.line_chart(stress.set_index('Cost multiple')[['Total return','Max drawdown']])
+            st.caption('0×, 1×, 2× and 3× of configured trading and borrow costs; identical signal parameters. A material deterioration is evidence of execution sensitivity.')
+        except Exception as e:
+            stress=pd.DataFrame({'Status':[str(e)]}); st.warning(str(e))
+        st.subheader('Expanding-window walk-forward validation')
+        try:
+            folds,wf=walk_forward(p,c,3)
+            st.dataframe(folds[['Fold','Training end','Test start','Test end','Total return','Sharpe (zero RF)','Max drawdown','Trades']].style.format({'Total return':'{:.2%}','Max drawdown':'{:.2%}','Sharpe (zero RF)':'{:.2f}'},na_rep='N/A'),hide_index=True,use_container_width=True)
+            st.line_chart(pd.concat([ledger.Equity.rename('Single holdout'),wf],axis=1)/c.capital)
+            st.metric('Walk-forward compound return',display('Total return',wf.iloc[-1]/c.capital-1),help='Capital carries across three disjoint evaluation blocks. Each block recalibrates on expanding prior history, starts flat and liquidates at its end. No optimisation or model selection is performed.')
+            st.caption('Three non-overlapping evaluation blocks with expanding training; fixed hyperparameters, capital compounded between blocks. Fold-boundary liquidation adds costs. These windows are not independent of research decisions and do not constitute nested optimisation.')
+        except Exception as e:
+            folds=pd.DataFrame({'Status':[str(e)]}); st.warning(str(e))
     with tabs[4]:
         st.dataframe(trades,hide_index=True,use_container_width=True); st.dataframe(ledger,use_container_width=True)
-        st.download_button('Download Excel research report',excel_bytes(p,c,ledger,sig,trades,m,d,narrative,comparisons,unit,source),'pairs_research.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        st.download_button('Download Excel research report',excel_bytes(p,c,ledger,sig,trades,m,d,narrative,comparisons,unit,source,ref_table,stress,folds),'pairs_research.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 except Exception as e:
     st.error(f'Research failed: {e}')
